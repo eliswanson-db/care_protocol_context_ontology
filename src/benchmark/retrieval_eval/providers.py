@@ -103,6 +103,32 @@ def _tokens(text: str) -> set[str]:
 _MV_CACHE: dict[str, str] | None = None
 
 
+_DIM_VALUES: dict[str, str] = {}
+
+
+def _dimension_values(fqn: str, yaml_text: str) -> str:
+    """Values per dimension of a metric view, the same way the closure table cards show them (protocol v3 parity): every
+    value when a dimension has at most 25, else a note. Read from the view itself (dimensions can be grouped without a
+    measure). Cached."""
+    if fqn not in _DIM_VALUES:
+        import yaml as _yaml
+        try:
+            dims = [d["name"] for d in (_yaml.safe_load(yaml_text) or {}).get("dimensions", [])]
+        except Exception:  # noqa: BLE001 -- a view whose YAML doesn't parse gets no values, not a crash
+            dims = []
+        lines = []
+        for d in dims:
+            try:
+                rows = run_sql(f"SELECT `{d}` AS v FROM {fqn} GROUP BY ALL LIMIT 26")
+            except Exception as e:  # noqa: BLE001 -- say so in the context rather than drop the dimension silently
+                lines.append(f"- {d}: (values unavailable: {type(e).__name__})")
+                continue
+            vals = [str(r["v"]) for r in rows if r.get("v") is not None]
+            lines.append(f"- {d}: " + (" | ".join(sorted(vals)) if len(vals) <= 25 else "more than 25 values"))
+        _DIM_VALUES[fqn] = "\n".join(lines)
+    return _DIM_VALUES[fqn]
+
+
 def _metric_views() -> dict[str, str]:
     """{fqn: YAML definition} for every certified metric view in the semantic schema (live from UC)."""
     global _MV_CACHE
@@ -129,7 +155,8 @@ def metric_view(question: str, qid: str) -> list[dict]:
     qt = _tokens(question)
     scored = sorted(((len(qt & _tokens(y)), fqn) for fqn, y in _metric_views().items()), reverse=True)
     mvs = _metric_views()
-    return [_doc(f"UC metric view {fqn} (query measures with MEASURE(`<measure name>`) FROM {fqn}):\n{mvs[fqn]}",
+    return [_doc(f"UC metric view {fqn} (query measures with MEASURE(`<measure name>`) FROM {fqn}):\n{mvs[fqn]}"
+                 f"\nDimension values:\n{_dimension_values(fqn, mvs[fqn])}",
                  source="metric_view", view=fqn, score=sc)
             for sc, fqn in scored[:MV_TOP_K] if sc > 0]
 

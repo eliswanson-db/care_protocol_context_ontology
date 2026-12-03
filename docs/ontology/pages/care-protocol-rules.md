@@ -55,4 +55,9 @@ and `protocol_edges` hold: this Page is generated from `src/terminology/protocol
 - Systolic below 140 mmHg is measured on systolic blood pressure (LP-SBP). *(protocol section CP sec2)*
 - Diastolic below 90 mmHg is measured on diastolic blood pressure (LP-DBP). *(protocol section CP sec2)*
 
-For the A1c recheck rule (Protocol Step 3) see the Page *Protocol Step 3 — A1c recheck within 90 days*.
+## Protocol Step 3 (A1c recheck)
+
+- Protocol Step 3 (intensify therapy, then recheck) is triggered by poor control: A1c above 9%. *(protocol section CP sec3)*
+- Protocol Step 3 (intensify therapy, then recheck) rechecks HbA1c (LOINC part LP-HBA1C) within 90 days. *(protocol section CP sec3)*
+
+How Step 3 is computed and measured (one obligation per trigger, open vs closed windows, the adherence rate): see the Page *Protocol Step 3 — A1c recheck within 90 days*.

@@ -92,12 +92,6 @@ targets:
           comment: >-
             Governed UC metric views for the Clinical Study lab (consumption layer only, ADR-0013 pattern). Every
             metric keeps study + rule-version context; nothing is pooled across studies. SYNTHETIC.
-        clinical_study_graph:
-          catalog_name: ${var.catalog}
-          name: clinical_study_graph
-          comment: >-
-            RETIRED 2026-11-23: held generated staging views for Ontobricks. The mapping now reads clinical_study and
-            clinical_study_standards directly (HEDIS pattern); nothing writes here. Kept until Eli decides to drop it.
         clinical_study_standards:
           catalog_name: ${var.catalog}
           name: clinical_study_standards

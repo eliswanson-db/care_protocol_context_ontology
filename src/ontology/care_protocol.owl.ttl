@@ -48,6 +48,9 @@ cp:Observation    a owl:Class .          # a patient's lab result
 cp:ConditionRecord a owl:Class .         # one recorded diagnosis: a Condition, with onset and stop dates
 cp:MedicationOrder a owl:Class .         # one medication order / fill: a Medication, with start and stop
 cp:Clinic          a owl:Class .         # the clinic a patient is attributed to
+# rev 11 (2026-12-02): Protocol Step 3, the A1c recheck rule (protocol_edges, CP-GLY-1) and each patient's obligation.
+cp:ProtocolStep    a owl:Class .         # a care-process rule (PROTO_STEP3: after A1c > 9%, recheck A1c within 90 days)
+cp:ProtocolEpisode a owl:Class .         # one trigger of a step for one patient (gold_protocol_adherence row)
 
 cp:Medication     a owl:Class .          # an RxNorm clinical drug
 cp:Ingredient     a owl:Class .          # an RxNorm ingredient
@@ -81,6 +84,10 @@ cp:hasMedicationOrder a owl:ObjectProperty ; rdfs:domain cp:Patient ;    rdfs:ra
 cp:ordersMedication   a owl:ObjectProperty ; rdfs:domain cp:MedicationOrder ; rdfs:range cp:Medication .
 cp:attributedTo       a owl:ObjectProperty ; rdfs:domain cp:Patient ;    rdfs:range cp:Clinic .
 cp:containsTest       a owl:ObjectProperty ; rdfs:domain cp:ValueSet ;   rdfs:range cp:LabTest .   # MY2026 version
+cp:triggeredBy        a owl:ObjectProperty ; rdfs:domain cp:ProtocolStep ; rdfs:range cp:Threshold .
+cp:rechecks           a owl:ObjectProperty ; rdfs:domain cp:ProtocolStep ; rdfs:range cp:LoincPart .
+cp:hasProtocolEpisode a owl:ObjectProperty ; rdfs:domain cp:Patient ;    rdfs:range cp:ProtocolEpisode .
+cp:ofStep             a owl:ObjectProperty ; rdfs:domain cp:ProtocolEpisode ; rdfs:range cp:ProtocolStep .
 cp:hasCareGap         a owl:ObjectProperty ; rdfs:domain cp:Patient ;    rdfs:range cp:Measure .
 # care-protocol knowledge edges (from the PDF) — the cross-domain, multi-hop relationships.
 # rev 6 (ADR-0014): recommendedFor/contraindicatedWith/firstLineFor target a ValueSet (the population a guideline
@@ -113,6 +120,12 @@ cp:onsetDate        a owl:DatatypeProperty ; rdfs:domain cp:ConditionRecord ; rd
 cp:stopDate         a owl:DatatypeProperty ; rdfs:domain cp:ConditionRecord ; rdfs:range xsd:string .
 cp:startDateTime    a owl:DatatypeProperty ; rdfs:domain cp:MedicationOrder ; rdfs:range xsd:string .
 cp:stopDateTime     a owl:DatatypeProperty ; rdfs:domain cp:MedicationOrder ; rdfs:range xsd:string .
+cp:recheckWithinDays a owl:DatatypeProperty ; rdfs:domain cp:ProtocolStep ; rdfs:range xsd:integer .
+cp:triggerDateTime  a owl:DatatypeProperty ; rdfs:domain cp:ProtocolEpisode ; rdfs:range xsd:string .
+cp:triggerA1c       a owl:DatatypeProperty ; rdfs:domain cp:ProtocolEpisode ; rdfs:range xsd:double .
+cp:followupDateTime a owl:DatatypeProperty ; rdfs:domain cp:ProtocolEpisode ; rdfs:range xsd:string .
+cp:followupDays     a owl:DatatypeProperty ; rdfs:domain cp:ProtocolEpisode ; rdfs:range xsd:integer .
+cp:adherenceStatus  a owl:DatatypeProperty ; rdfs:domain cp:ProtocolEpisode ; rdfs:range xsd:string .   # MET / NOT_MET / OPEN
 cp:ageAtPeriodEnd   a owl:DatatypeProperty ; rdfs:domain cp:Patient ;     rdfs:range xsd:integer .
 cp:thresholdValue   a owl:DatatypeProperty ; rdfs:domain cp:Threshold ;   rdfs:range xsd:double .   # numeric cutoff (30, 140, 8, ...)
 cp:valueSetId       a owl:DatatypeProperty ; rdfs:domain cp:ValueSet ;    rdfs:range xsd:string .   # the value-set / cohort id (segment_id)

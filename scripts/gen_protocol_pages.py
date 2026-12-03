@@ -19,7 +19,8 @@ NAMES = {"DRUGCLASS-STATIN": "Statins", "DRUGCLASS-ACE": "ACE inhibitors", "DRUG
          "SPD": "the SPD measure (statin therapy, ages 40-75)", "ALBUMINURIA": "albuminuria",
          "GLYCEMIC": "glucose lowering", "LP-HBA1C": "HbA1c (LOINC part LP-HBA1C)", "LP-EGFR": "eGFR (LP-EGFR)",
          "LP-UACR": "uACR (LP-UACR)", "LP-SBP": "systolic blood pressure (LP-SBP)",
-         "LP-DBP": "diastolic blood pressure (LP-DBP)", "GSD": "GSD", "KED": "KED", "BPD": "BPD"}
+         "LP-DBP": "diastolic blood pressure (LP-DBP)", "GSD": "GSD", "KED": "KED", "BPD": "BPD",
+         "PROTO_STEP3": "Protocol Step 3 (intensify therapy, then recheck)"}
 THRESH = {"eGFR_LT_30": "eGFR below 30 mL/min/1.73m²", "eGFR_LT_20": "eGFR below 20 mL/min/1.73m²",
           "uACR_GTE_30": "uACR of 30 mg/g or more", "systolic_lt_140": "systolic below 140 mmHg",
           "diastolic_lt_90": "diastolic below 90 mmHg", "a1c_good_lt_8": "good control: A1c below 8%",
@@ -27,7 +28,7 @@ THRESH = {"eGFR_LT_30": "eGFR below 30 mL/min/1.73m²", "eGFR_LT_20": "eGFR belo
 VERB = {"recommendedFor": "are recommended for", "firstLineFor": "is first-line for",
         "contraindicatedWith": "are contraindicated with", "contraindicatedWhen": "are contraindicated when",
         "monitoredBy": "is monitored by", "definedBy": "is defined by", "hasThreshold": "has the threshold",
-        "appliesTo": "is measured on"}
+        "appliesTo": "is measured on", "triggeredBy": "is triggered by", "rechecks": "rechecks"}
 
 
 def name(code: str, vs: dict[str, str]) -> str:
@@ -48,7 +49,8 @@ def build() -> str:
               ("Contraindications", ("contraindicatedWith", "contraindicatedWhen")),
               ("What each measure is monitored by", ("monitoredBy",)),
               ("Thresholds and definitions", ("hasThreshold", "definedBy")),
-              ("Which lab each threshold is measured on", ("appliesTo",))]
+              ("Which lab each threshold is measured on", ("appliesTo",)),
+              ("Protocol Step 3 (A1c recheck)", ("triggeredBy", "rechecks"))]
     body = [
         "---",
         "name: Care-protocol rules (drug classes, contraindications, thresholds)",
@@ -79,9 +81,12 @@ def build() -> str:
             line = f"{s} {verb} {o}"
             if line[1:2].islower():  # capitalize "good control", not "eGFR" / "uACR"
                 line = line[0].upper() + line[1:]
+            if e["predicate"] == "rechecks" and e.get("value"):
+                line += f" within {e['value']} days"
             body.append(f"- {line}. *(protocol section {e['source']})*")
         body.append("")
-    body.append("For the A1c recheck rule (Protocol Step 3) see the Page *Protocol Step 3 — A1c recheck within 90 days*.")
+    body.append("How Step 3 is computed and measured (one obligation per trigger, open vs closed windows, the adherence "
+                "rate): see the Page *Protocol Step 3 — A1c recheck within 90 days*.")
     return "\n".join(body) + "\n"
 
 

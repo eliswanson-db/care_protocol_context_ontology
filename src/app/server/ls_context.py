@@ -34,7 +34,6 @@ LEXICON: dict[str, list[str]] = {
     "height": ["BiomedicalConcept/COSMOS_BC:C164634"],
     "amendment 1": ["StudyVersion/CSL-A.P2.0"], "protocol 2.0": ["StudyVersion/CSL-A.P2.0"],
     "protocol 1.0": ["StudyVersion/CSL-A.P1.0"], "sap v2.0": ["EndpointRuleVersion/EP-A-WT24.R2"],
-    "monitoring": ["Site/SITE-118"],
 }
 _ID_PATTERNS = [
     (r"\bCSL-[AB]-\d{3}-\d{4}\b", "Participant/{}"),

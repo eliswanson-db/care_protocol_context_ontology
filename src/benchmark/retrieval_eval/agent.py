@@ -236,6 +236,9 @@ def explain(question: str, approach: str, outcome: dict, ls: bool = False) -> st
 
 # --- Evidence-based fact judge: the verdict must come with a verbatim quote, and the quote is checked in code --------
 JUDGE_MODEL = os.environ.get("CARE_JUDGE_MODEL", "databricks:/databricks-claude-sonnet-5").replace("databricks:/", "")
+# The judge reads the WHOLE context the agent read (contexts run to ~55k characters; a 24k cut hid late facts from the
+# judge while the agent saw them, which penalized the longest contexts: the graph, Genie Ontology, closure).
+JUDGE_WINDOW = 200_000
 _JUDGE_SYSTEM = (
     "You check whether a TEXT states a FACT. The fact counts as stated only if the TEXT says it explicitly about the "
     "entities in the question -- not if it states a general rule the fact could be inferred from, lists codes it could "
@@ -323,7 +326,7 @@ def _judge_fact(question: str, fact: str, text: str, where: str) -> dict:
         # An empty result states no value, so it can't contradict one; the context alone is judged separately.
         return {"ok": False, "verdict": "missing", "quote": "", "rationale": "The query returned no rows."}
     msg = [{"role": "system", "content": _JUDGE_SYSTEM},
-           {"role": "user", "content": f"QUESTION: {question}\nFACT: {fact}\nTEXT ({where}):\n{text[:24000]}"}]
+           {"role": "user", "content": f"QUESTION: {question}\nFACT: {fact}\nTEXT ({where}):\n{text[:JUDGE_WINDOW]}"}]
     for attempt in range(2):
         resp = _client().chat.completions.create(model=JUDGE_MODEL, messages=msg, max_tokens=8000)
         raw = _as_text(resp.choices[0].message.content)

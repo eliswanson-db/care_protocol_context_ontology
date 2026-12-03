@@ -109,10 +109,10 @@ facts:
     fact: "Recheck A1c every 3 months while above goal; after a result above 9.0%, intensify and recheck within 90 days (Step 3)."
     questions: [q6]
     metric_view: {file: src/semantic/metric_views/protocol_adherence.metric_view.sql, has: ["within 90 days"]}
-    closure: {none: "a care-process rule, not terminology"}
+    closure: {table: protocol_edges, where: "subject = 'PROTO_STEP3' AND predicate = 'rechecks' AND value = '90'"}
     rag: {file: docs/care_protocol/corpus/glycemic_targets_and_deprescribing.md, has: ["every 3 months"]}
     genie_ontology: {file: docs/ontology/pages/protocol-step-3.md, has: ["within 90 days"]}
-    graph: {gap: "Protocol Step 3 isn't mapped (audit finding 3); add the step and its trigger threshold to the project"}
+    graph: {gap: "mapped in R2RML rev 11 (ProtocolStep rechecks LoincPart, triggeredBy Threshold); a pointer once clinicaldomain v9 is published"}
 
   - id: F12
     fact: "KED's denominator is diabetes patients aged 18-85; compliant needs an eGFR AND a uACR test in the measurement year."

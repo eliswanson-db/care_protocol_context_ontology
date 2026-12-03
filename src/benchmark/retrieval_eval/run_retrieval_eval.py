@@ -115,7 +115,7 @@ def run_cell(arm: str, q: dict) -> dict:
             # The agent's answer combines what it read and what its query returned (e.g. the context says R2 is the
             # protocol 2.0 rule, the rows give R2's means), so the result is judged together with that context.
             shown = (f"QUERY ({INTERFACE_LABEL[interface]}):\n{(query or {}).get('sql') or json.dumps(query)}\n\n"
-                     f"RESULT:\n{result}\n\nCONTEXT THE AGENT READ (for what the names and codes mean):\n{ctx[:12000]}")
+                     f"RESULT:\n{result}\n\nCONTEXT THE AGENT READ (for what the names and codes mean):\n{ctx}")
             in_res = [agent.judge_fact(q["question"], f, shown, "query, its result and the context")
                       for f in q["expected_facts"]]
     # The agent has BOTH the context and its one query: a fact counts if either states it (the context can carry the

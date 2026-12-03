@@ -399,8 +399,37 @@ def mapped_tables(r2rml_rel: str) -> list[str]:
                                  r"clinical_study_standards)\.\w+", txt)))
 
 
+_VALUES: dict[str, dict[str, str]] = {}
+
+
+def column_values(run_sql, fq: str, cols: list[dict]) -> dict[str, str]:
+    """Example values per string column: every value when a column has at most 25 distinct ones (codes, statuses,
+    versions), else three samples. What an analyst sees by browsing the table, and what Genie's value sampling gives
+    its agent; it stops the one query guessing a code's spelling ('R2' vs 'EP-A-WT24.R2'). One pass per table, cached."""
+    if fq in _VALUES:
+        return _VALUES[fq]
+    names = [c["column_name"] for c in cols if str(c["data_type"]).upper() in ("STRING", "VARCHAR")][:24]
+    out: dict[str, str] = {}
+    if names:
+        q = lambda c: "`" + c.replace("`", "") + "`"
+        nd = run_sql("SELECT " + ", ".join(f"approx_count_distinct({q(c)}) AS {q(c)}" for c in names) + f" FROM {fq}")[0]
+        low = [c for c in names if int(nd.get(c) or 0) <= 25]
+        high = [c for c in names if c not in low]
+        if low:
+            r = run_sql("SELECT " + ", ".join(f"array_join(array_sort(collect_set({q(c)})), ' | ') AS {q(c)}" for c in low)
+                        + f" FROM {fq}")[0]
+            out.update({c: f"values {r[c]}" for c in low if r.get(c)})
+        if high:
+            r = run_sql("SELECT " + ", ".join(f"array_join(slice(collect_set({q(c)}), 1, 3), ' | ') AS {q(c)}" for c in high)
+                        + f" FROM (SELECT * FROM {fq} LIMIT 2000)")[0]
+            out.update({c: f"e.g. {str(r[c])[:90]}" for c in high if r.get(c)})
+    _VALUES[fq] = out
+    return out
+
+
 def table_cards(run_sql, tables: list[str]) -> str:
-    """One line per table: its columns (with types) and comment, read from information_schema. Cached."""
+    """One line per table: its columns (with types), the table comment, and example values per string column, read
+    from information_schema and the table itself. Cached."""
     key = tuple(tables)
     if key not in _CARDS:
         lines = []
@@ -411,8 +440,10 @@ def table_cards(run_sql, tables: list[str]) -> str:
             com = run_sql(f"SELECT comment FROM {cat}.information_schema.tables WHERE table_schema = '{sch}' "
                           f"AND table_name = '{tbl}'")
             desc = ((com[0].get("comment") or "") if com else "")[:160]
+            vals = column_values(run_sql, fq, cols)
             lines.append(f"- {fq}" + (f" -- {desc}" if desc else "") + ": "
-                         + ", ".join(f"{c['column_name']} {c['data_type']}" for c in cols))
+                         + ", ".join(f"{c['column_name']} {c['data_type']}"
+                                     + (f" [{vals[c['column_name']]}]" if c["column_name"] in vals else "") for c in cols))
         _CARDS[key] = "\n".join(lines)
     return _CARDS[key]
 

@@ -7,6 +7,8 @@
 # R2RML mappings: Unity Catalog tables -> Care Protocol Ontology (care_protocol.owl.ttl). This file IS the HEDIS graph:
 # Eli imports it into the Ontobricks project `clinicaldomain` (replacing the project mapping) and publishes.
 #
+# rev 11 (2026-12-02): + ProtocolStep (triggeredBy Threshold, rechecks LoincPart, recheckWithinDays) from
+#   protocol_edges, and ProtocolEpisode (dates, A1c, adherenceStatus) per trigger from gold_protocol_adherence.
 # rev 10 (2026-11-25): + ConditionRecord / MedicationOrder (dated), Observation resultDateTime, Clinic + attributedTo,
 #   ValueSet containsTest LabTest (MY2026) -- the data the tables hold, for parity (ADR-0028).
 # rev 9 (2026-11-24): rewritten so it imports cleanly, the life-sciences pattern (clinical_study.r2rml.ttl):
@@ -301,3 +303,37 @@
   rr:subjectMap [ rr:template "https://care-protocol.example/ontology/ValueSet/{vs_id}" ] ;
   rr:predicateObjectMap [ rr:predicate cp:containsTest ;
      rr:objectMap [ rr:template "https://care-protocol.example/ontology/LabTest/{loinc_code}" ] ] .
+
+# ---- rev 11 (2026-12-02): Protocol Step 3 -- the rule from protocol_edges, each patient's obligation from gold ----
+<#ProtocolStepEntity> a rr:TriplesMap ;
+  rr:logicalTable [ rr:sqlQuery "SELECT subject AS step_id, CAST(MAX(CASE WHEN predicate = 'rechecks' THEN value END) AS INT) AS recheck_days FROM eli_test_classic_catalog.care_protocol_terminology.protocol_edges WHERE predicate IN ('triggeredBy', 'rechecks') GROUP BY subject" ] ;
+  rr:subjectMap [ rr:template "https://care-protocol.example/ontology/ProtocolStep/{step_id}" ; rr:class cp:ProtocolStep ] ;
+  rr:predicateObjectMap [ rr:predicate cp:recheckWithinDays ; rr:objectMap [ rr:column "recheck_days" ] ] .
+<#ProtocolEpisodeEntity> a rr:TriplesMap ;
+  rr:logicalTable [ rr:sqlQuery "SELECT episode_id, trigger_dt, trigger_a1c, followup_dt, followup_days, adherence_status FROM (SELECT concat_ws('_', patient_id, CAST(trigger_ts AS STRING)) AS episode_id, patient_id, measure_id AS step_id, CAST(trigger_ts AS STRING) AS trigger_dt, trigger_a1c, CAST(followup_ts AS STRING) AS followup_dt, followup_days, CASE WHEN followup_within_90d THEN 'MET' WHEN window_closed THEN 'NOT_MET' ELSE 'OPEN' END AS adherence_status FROM eli_test_classic_catalog.care_protocol.gold_protocol_adherence)" ] ;
+  rr:subjectMap [ rr:template "https://care-protocol.example/ontology/ProtocolEpisode/{episode_id}" ; rr:class cp:ProtocolEpisode ] ;
+  rr:predicateObjectMap [ rr:predicate cp:triggerDateTime ; rr:objectMap [ rr:column "trigger_dt" ] ] ;
+  rr:predicateObjectMap [ rr:predicate cp:triggerA1c ; rr:objectMap [ rr:column "trigger_a1c" ] ] ;
+  rr:predicateObjectMap [ rr:predicate cp:followupDateTime ; rr:objectMap [ rr:column "followup_dt" ] ] ;
+  rr:predicateObjectMap [ rr:predicate cp:followupDays ; rr:objectMap [ rr:column "followup_days" ] ] ;
+  rr:predicateObjectMap [ rr:predicate cp:adherenceStatus ; rr:objectMap [ rr:column "adherence_status" ] ] .
+<#TriggeredByMap> a rr:TriplesMap ;
+  rr:logicalTable [ rr:sqlQuery "SELECT subject AS step_id, object AS thr FROM eli_test_classic_catalog.care_protocol_terminology.protocol_edges WHERE predicate = 'triggeredBy'" ] ;
+  rr:subjectMap [ rr:template "https://care-protocol.example/ontology/ProtocolStep/{step_id}" ] ;
+  rr:predicateObjectMap [ rr:predicate cp:triggeredBy ;
+     rr:objectMap [ rr:template "https://care-protocol.example/ontology/Threshold/{thr}" ] ] .
+<#RechecksMap> a rr:TriplesMap ;
+  rr:logicalTable [ rr:sqlQuery "SELECT subject AS step_id, object AS part_code FROM eli_test_classic_catalog.care_protocol_terminology.protocol_edges WHERE predicate = 'rechecks'" ] ;
+  rr:subjectMap [ rr:template "https://care-protocol.example/ontology/ProtocolStep/{step_id}" ] ;
+  rr:predicateObjectMap [ rr:predicate cp:rechecks ;
+     rr:objectMap [ rr:template "https://care-protocol.example/ontology/LoincPart/{part_code}" ] ] .
+<#HasProtocolEpisodeMap> a rr:TriplesMap ;
+  rr:logicalTable [ rr:sqlQuery "SELECT patient_id, episode_id FROM (SELECT concat_ws('_', patient_id, CAST(trigger_ts AS STRING)) AS episode_id, patient_id, measure_id AS step_id, CAST(trigger_ts AS STRING) AS trigger_dt, trigger_a1c, CAST(followup_ts AS STRING) AS followup_dt, followup_days, CASE WHEN followup_within_90d THEN 'MET' WHEN window_closed THEN 'NOT_MET' ELSE 'OPEN' END AS adherence_status FROM eli_test_classic_catalog.care_protocol.gold_protocol_adherence)" ] ;
+  rr:subjectMap [ rr:template "https://care-protocol.example/ontology/Patient/{patient_id}" ] ;
+  rr:predicateObjectMap [ rr:predicate cp:hasProtocolEpisode ;
+     rr:objectMap [ rr:template "https://care-protocol.example/ontology/ProtocolEpisode/{episode_id}" ] ] .
+<#OfStepMap> a rr:TriplesMap ;
+  rr:logicalTable [ rr:sqlQuery "SELECT episode_id, step_id FROM (SELECT concat_ws('_', patient_id, CAST(trigger_ts AS STRING)) AS episode_id, patient_id, measure_id AS step_id, CAST(trigger_ts AS STRING) AS trigger_dt, trigger_a1c, CAST(followup_ts AS STRING) AS followup_dt, followup_days, CASE WHEN followup_within_90d THEN 'MET' WHEN window_closed THEN 'NOT_MET' ELSE 'OPEN' END AS adherence_status FROM eli_test_classic_catalog.care_protocol.gold_protocol_adherence)" ] ;
+  rr:subjectMap [ rr:template "https://care-protocol.example/ontology/ProtocolEpisode/{episode_id}" ] ;
+  rr:predicateObjectMap [ rr:predicate cp:ofStep ;
+     rr:objectMap [ rr:template "https://care-protocol.example/ontology/ProtocolStep/{step_id}" ] ] .

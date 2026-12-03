@@ -45,7 +45,7 @@ def main() -> None:
         "rxnorm_statin": "RxNorm statin ingredients (rxcui, ingredient) for the Statin Therapy (SPD) measure.",
         "rxnorm_hier": "RxNorm direct edges (code, parent_code, name, relationship). relationship = class_member (drug class -> ingredient) or ingredient_of (ingredient -> clinical drug). Source of truth for drug_class_closure, rxnorm_ingredient_closure and their composition rxnorm_closure (class -> ingredient -> clinical drug), so SPD resolves classes to the clinical-drug codes actually prescribed. Curated demo subset, ADR-0007.",
         "loinc_parts": "LOINC multiaxial Part edges (loinc_code, predicate, part): typed axes has_component/has_system/has_method. A graph (not a tree): 'all A1c regardless of method' = terms sharing Component LP-HBA1C. Curated demo subset (LOINC License), ADR-0010.",
-        "protocol_edges": "Care-protocol knowledge edges (subject, predicate, object, value) from the care-protocol PDF: recommendedFor/contraindicatedWith/monitoredBy/hasThreshold. The clinical, cross-vocabulary relationships for the graph (OWL/Ontobricks) and class-6 multi-hop questions. ADR-0010.",
+        "protocol_edges": "Care-protocol knowledge edges (subject, predicate, object, value) from the care-protocol PDF: recommendedFor/contraindicatedWith/monitoredBy/hasThreshold, and Protocol Step 3 (triggeredBy, rechecks with the window in days as value). The clinical, cross-vocabulary relationships for the graph (OWL/Ontobricks) and class-6 multi-hop questions. ADR-0010.",
         "value_set_segment": "Cross-branch demo value sets / cohorts (the segment table; not NCQA/VSAC). Named sets spanning the hierarchy, incl. CARDIORENAL_COHORT (diabetes+CKD+HF).",
     }
     for csv_name, table in loads.items():

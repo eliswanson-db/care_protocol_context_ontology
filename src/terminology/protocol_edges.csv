@@ -28,3 +28,5 @@ eGFR_LT_20,appliesTo,LP-EGFR,,CP sec4
 uACR_GTE_30,appliesTo,LP-UACR,,CP sec4
 systolic_lt_140,appliesTo,LP-SBP,,CP sec2
 diastolic_lt_90,appliesTo,LP-DBP,,CP sec2
+PROTO_STEP3,triggeredBy,a1c_poor_gt_9,,CP sec3
+PROTO_STEP3,rechecks,LP-HBA1C,90,CP sec3
