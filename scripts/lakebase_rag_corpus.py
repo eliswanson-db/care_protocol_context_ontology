@@ -101,6 +101,23 @@ def md_to_sections(body: str) -> list[tuple[str, str]]:
     return [(hd, re.sub(r"\n{2,}", "\n", tx).strip()) for hd, tx in sections if tx.strip()]
 
 
+def chunk_header(title: str | None, section_path: str | None) -> str:
+    """The line that says where a chunk comes from: document title, then section. It is indexed and embedded with the
+    chunk (scripts/lakebase_embed_chunks.py) but not stored in `content`, which stays the cited passage. Without it a
+    chunk such as "Protocol version 2.0 is effective 2025-10-27." never names the study or the amendment, so neither
+    keyword nor vector search can tie it to a question about them (contextual chunk headers)."""
+    parts = [x for x in (title, section_path) if x]
+    if len(parts) == 2 and parts[1] in parts[0]:
+        parts = parts[:1]
+    return " — ".join(parts)
+
+
+def search_text(title: str | None, section_path: str | None, content: str) -> str:
+    """What the lexical and semantic indexes see for a chunk: its header line, then its passage."""
+    header = chunk_header(title, section_path)
+    return f"{header}\n{content}" if header else content
+
+
 def chunk_section(text: str) -> list[str]:
     """Split one section into ~CHUNK_WORDS word chunks with small overlap. Deterministic."""
     words = text.split()
@@ -248,7 +265,7 @@ def main() -> None:
         for sec_idx, (section_path, text) in enumerate(d["sections"], start=1):
             for piece in chunk_section(text):
                 chunk_id = f"{doc_id}::{pos:04d}"
-                tsv = "to_tsvector('english', " + sql_str(piece) + ")"
+                tsv = "to_tsvector('english', " + sql_str(search_text(m.get("title"), section_path, piece)) + ")"
                 out.append(
                     "INSERT INTO rag.chunks (chunk_id, document_id, chunk_position, content, section_path, "
                     "page_start, page_end, body_tsv, active) VALUES ("

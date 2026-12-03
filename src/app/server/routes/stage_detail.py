@@ -865,7 +865,7 @@ def _raw(pid, my, log, trace="a1c"):
 
 def _rag(pid, my, log, trace="a1c"):
     from .rag import search  # the live A4 Lakebase retriever (doc-level RLS), same as the RAG lens
-    r = search(traces.get(trace)["rag_question"])
+    r = search(traces.get(trace)["rag_question"], k=5)  # a trace step shows the top 5; the benchmark reads more
     log.append({"label": f"Hybrid retrieval over rag.chunks ({r.get('mode')}, k=5, doc-level RLS)",
                 "sql": f"search_documents(question={r.get('question')!r}, k=5, mode={r.get('mode')!r})"})
     rows = [{"document": x.get("title"), "MY": x.get("measurement_year"), "section": x.get("section_path"), "page": x.get("page_start"),

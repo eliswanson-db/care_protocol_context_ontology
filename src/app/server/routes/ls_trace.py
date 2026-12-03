@@ -350,8 +350,8 @@ def _page(u, log, trace):
 def _rag(u, log, trace):
     from .rag import search  # the same Lakebase hybrid retriever as HEDIS, in the clinical_study corpus
     q = TRACES[trace]["rag_question"]
-    r = search(q, corpus="clinical_study")
-    log.append({"label": f"Hybrid retrieval over rag.chunks, corpus clinical_study ({r.get('mode')}, k=5)",
+    r = search(q, k=5, corpus="clinical_study")  # a trace step shows the top 5; the benchmark reads more
+    log.append({"label": f"Hybrid retrieval over rag.chunks, corpus clinical_study ({r.get('mode')}, top 5)",
                 "sql": f"search_documents(question={q!r}, k=5, corpus='clinical_study')"})
     rows = [{"document": x.get("title"), "section": x.get("section_path"),
              "score": round(float(x["score"]), 3) if x.get("score") is not None else None} for x in r.get("results", [])]

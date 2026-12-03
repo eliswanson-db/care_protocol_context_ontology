@@ -2,7 +2,8 @@
 
 Unlike scripts/lakebase_embed.py (which embeds the Pages corpus from version-controlled markdown), the
 care-protocol document chunks live IN Postgres (rag.chunks.content). So this reads each chunk from the
-Lakebase project, computes a 1024-dim embedding, and writes it back (UPDATE ... WHERE chunk_id=...).
+Lakebase project, computes a 1024-dim embedding of its header line (document title, section) plus its passage, and
+writes it back (UPDATE ... WHERE chunk_id=...).
 
 Idempotent: by default embeds only chunks WHERE embedding IS NULL (safe to re-run). Reversible:
 `UPDATE rag.chunks SET embedding = NULL;` un-embeds. Run in LOCKSTEP on every workspace's Lakebase project
@@ -20,6 +21,8 @@ Idempotent: by default embeds only chunks WHERE embedding IS NULL (safe to re-ru
 Reproducible-by-code: embeddings derive from the loaded corpus via a governed serving endpoint.
 """
 import argparse
+import importlib.util
+import os
 import time
 
 import psycopg
@@ -30,6 +33,11 @@ EP_DEFAULT = "projects/care-protocol/branches/production/endpoints/primary"
 ANN_INDEX = "rag.chunks_embedding_ann"
 BM25_INDEX = "rag.chunks_body_bm25"  # corpus stats are fixed at build time, so rebuild after a reload
 
+
+# The text embedded per chunk is the same header + passage the BM25 index sees (scripts/lakebase_rag_corpus.py).
+_spec = importlib.util.spec_from_file_location("rag_corpus", os.path.join(os.path.dirname(__file__), "lakebase_rag_corpus.py"))
+_corpus = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_corpus)
 
 BATCH = 64  # texts per embedding request (one call per chunk made a 7k-chunk load take ~50 minutes)
 
@@ -64,14 +72,16 @@ def main():
 
     where = "" if args.all else "WHERE embedding IS NULL"
     with conn.cursor() as cur:
-        cur.execute(f"SELECT chunk_id, content FROM rag.chunks {where} ORDER BY chunk_id")
-        rows = cur.fetchall()
+        cur.execute("SELECT c.chunk_id, d.title, c.section_path, c.content FROM rag.chunks c "
+                    f"JOIN rag.documents d USING (document_id) {where.replace('embedding', 'c.embedding')} "
+                    "ORDER BY c.chunk_id")
+        rows = [(cid, _corpus.search_text(title, sec, content or "")) for cid, title, sec, content in cur.fetchall()]
     print(f"[{args.profile or 'app'}] chunks to embed: {len(rows)}")
 
     t0, dim = time.time(), None
     for i in range(0, len(rows), BATCH):
         batch = rows[i:i + BATCH]
-        vecs = embed_batch(w, [c or "" for _, c in batch])
+        vecs = embed_batch(w, [c for _, c in batch])
         assert len(vecs) == len(batch), (len(vecs), len(batch))
         dim = dim or len(vecs[0])
         params = [("[" + ",".join(f"{x:.6f}" for x in v) + "]", cid) for (cid, _), v in zip(batch, vecs)]

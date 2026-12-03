@@ -50,6 +50,20 @@ def test_provenance_preserved():
         assert all(hd.strip() for hd, _ in d["sections"]), "blank section heading"
 
 
+def test_chunks_are_searched_with_their_header():
+    # A chunk is indexed and embedded with its document title and section (contextual header), so a short passage
+    # that never names its study or amendment can still be found. The cited passage itself stays unchanged.
+    ls = rag.load_ls_docs(os.path.join(REPO, "docs/life_sciences/documents/corpus"))
+    amd = next(d for d in ls if d["meta"]["doc_id"] == "CSL-A-PROT-AMD1")
+    sec, text = next((h, t) for h, t in amd["sections"] if "2025-10-27" in t)
+    piece = rag.chunk_section(text)[0]
+    assert "Amendment 1" not in piece, "test premise: the passage alone doesn't name the amendment"
+    st = rag.search_text(amd["meta"]["title"], sec, piece)
+    assert st.startswith(amd["meta"]["title"]) and sec in st and st.endswith(piece)
+    # A whole-document chunk whose section label repeats the title gets the title once
+    assert rag.chunk_header("Letter from Dr X", "Letter from Dr X") == "Letter from Dr X"
+
+
 def test_chunking_is_deterministic():
     a = {s for d in rag.load_docs(os.path.join(REPO, "docs/care_protocol/corpus"),
                                   os.path.join(REPO, "docs/care_protocol/html")) for s in (d["hash"],)}

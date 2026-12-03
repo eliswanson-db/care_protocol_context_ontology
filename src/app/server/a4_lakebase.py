@@ -25,6 +25,11 @@ _STOP = {"how", "is", "the", "a", "an", "what", "does", "do", "why", "need", "fo
          "patients", "patient", "show", "me", "list"}
 
 
+# Passages a document search returns by default (the benchmark's RAG context and the app's RAG lens). Twenty
+# passages is about 25k characters, in line with what the other approaches hand the agent.
+DEFAULT_K = 20
+
+
 def _tsquery(question: str) -> str:
     terms = [w for w in re.findall(r"[a-z0-9]+", question.lower()) if len(w) > 2 and w not in _STOP]
     return " | ".join(dict.fromkeys(terms)) or question.lower()
@@ -93,7 +98,10 @@ _CITE = ("c.chunk_id, c.document_id, d.title, c.section_path, c.page_start, "
 
 def _doc_filter(lead: str, patient_id: str | None, corpus: str | None) -> tuple[str, tuple]:
     """SQL fragment + params restricting rag.documents d to one patient and/or one corpus."""
-    pairs = [(c, v) for c, v in (("d.patient_id = %s", patient_id), ("d.corpus = %s", corpus)) if v]
+    # A patient's search covers that patient's records AND the documents about no one patient (protocols, memos):
+    # the rule a patient question turns on lives in the shared documents.
+    pairs = [(c, v) for c, v in (("(d.patient_id = %s OR d.patient_id IS NULL)", patient_id),
+                                 ("d.corpus = %s", corpus)) if v]
     conds, params = [c for c, _ in pairs], [v for _, v in pairs]
     return (f"{lead} {' AND '.join(conds)} ", tuple(params)) if conds else ("", ())
 
@@ -127,12 +135,12 @@ class A4RagRetriever(A4Retriever):
             cur.execute(sql, params)
             return self._rows(cur)
 
-    def search_documents(self, question: str, k: int = 5, mode: str = "hybrid",
+    def search_documents(self, question: str, k: int = DEFAULT_K, mode: str = "hybrid",
                          as_user: str | None = None, patient_id: str | None = None,
                          corpus: str | None = None) -> list[dict]:
-        """Retrieve authorized passages. mode = lexical | semantic | hybrid. `patient_id` restricts the search to
-        that patient's records (rag.documents.patient_id): the standard clinical-RAG pre-filter when a question is
-        about one patient. `corpus` keeps a demo's search in its own documents (care_protocol | clinical_study).
+        """Retrieve authorized passages. mode = lexical | semantic | hybrid. `patient_id` keeps a question about one
+        patient (named in the question) to that patient's records plus the shared documents, leaving out other
+        patients' records. `corpus` keeps a demo's search in its own documents (care_protocol | clinical_study).
         RLS still applies on top."""
         f = {"patient_id": patient_id, "corpus": corpus}
         if mode == "lexical":
@@ -164,19 +172,34 @@ class A4RagRetriever(A4Retriever):
                f"WHERE c.embedding IS NOT NULL {pf}ORDER BY c.embedding <=> %s::vector LIMIT %s")
         return self._run(sql, (qvec, *pp, qvec, k), as_user, prefilter=True)
 
-    def search_doc_hybrid(self, question: str, k: int = 5, rrf_k: int = 60,
+    def search_doc_hybrid(self, question: str, k: int = DEFAULT_K, rrf_k: int = 60,
                           as_user: str | None = None, patient_id: str | None = None,
                           corpus: str | None = None) -> list[dict]:
-        pf, pp = _doc_filter("WHERE", patient_id, corpus)
-        tsq, qvec = _tsquery(question), self._embed(question)
+        """Reciprocal-rank fusion of a keyword ranking and a vector ranking, each over the chunks in scope only
+        (corpus / patient), so another corpus's chunks can't take rank positions. The keyword half is Lakebase
+        BM25 over the question's words (chunks that match none of them are left out); without Lakebase Search it
+        falls back to Postgres full-text ts_rank. Both halves index each chunk with its header line (document
+        title and section, scripts/lakebase_rag_corpus.py)."""
+        pf, pp = _doc_filter("AND", patient_id, corpus)
+        qvec = self._embed(question)
+        scope = f"FROM rag.chunks c JOIN rag.documents d USING (document_id) WHERE true {pf}"
+        if self.search_ext:
+            lex = (f"SELECT chunk_id, row_number() OVER (ORDER BY s) rk FROM (SELECT c.chunk_id, "
+                   "c.body_tsv <@> to_bm25query(to_tsvector('english', %s), 'rag.chunks_body_bm25') AS s "
+                   f"{scope}) b WHERE s < 0")
+            lex_params = (question, *pp)
+        else:
+            tsq = _tsquery(question)
+            lex = ("SELECT c.chunk_id, row_number() OVER (ORDER BY ts_rank(c.body_tsv, to_tsquery('english', %s)) "
+                   f"DESC) rk {scope} AND c.body_tsv @@ to_tsquery('english', %s)")
+            lex_params = (tsq, *pp, tsq)
         sql = (
-            "WITH lex AS (SELECT chunk_id, row_number() OVER (ORDER BY ts_rank(body_tsv, "
-            "               to_tsquery('english', %s)) DESC) rk FROM rag.chunks "
-            "             WHERE body_tsv @@ to_tsquery('english', %s)), "
-            "sem AS (SELECT chunk_id, row_number() OVER (ORDER BY embedding <=> %s::vector) rk "
-            "        FROM rag.chunks WHERE embedding IS NOT NULL) "
+            f"WITH lex AS ({lex}), "
+            f"sem AS (SELECT c.chunk_id, row_number() OVER (ORDER BY c.embedding <=> %s::vector) rk {scope} "
+            "AND c.embedding IS NOT NULL) "
             f"SELECT {_CITE}, round((coalesce(1.0/(%s+lex.rk),0)+coalesce(1.0/(%s+sem.rk),0))::numeric,5) AS score "
             "FROM rag.chunks c JOIN rag.documents d USING (document_id) "
+            "JOIN (SELECT chunk_id FROM lex UNION SELECT chunk_id FROM sem) hit USING (chunk_id) "
             "LEFT JOIN lex USING (chunk_id) LEFT JOIN sem USING (chunk_id) "
-            f"{pf}ORDER BY score DESC LIMIT %s")
-        return self._run(sql, (tsq, tsq, qvec, rrf_k, rrf_k, *pp, k), as_user, prefilter=True)
+            "ORDER BY score DESC, c.chunk_id LIMIT %s")
+        return self._run(sql, (*lex_params, qvec, *pp, rrf_k, rrf_k, k), as_user, prefilter=True)

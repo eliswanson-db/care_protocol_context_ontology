@@ -211,7 +211,8 @@ confirm-writes). All steps re-run on a fresh workspace.
     PGPASSWORD="$TOKEN" psql "host=<host> user=<you> dbname=databricks_postgres sslmode=require"
   ```
 - 🤖 **Embed** the chunks (gte-large-en, 1024-dim) and rebuild the ANN index — `scripts/lakebase_embed_chunks.py`
-  reads `rag.chunks.content`, embeds via the governed endpoint, writes `embedding` back (idempotent: only NULLs
+  reads each chunk with its header line (document title, section; the BM25 index sees the same text, from
+  `scripts/lakebase_rag_corpus.py`), embeds via the governed endpoint, writes `embedding` back (idempotent: only NULLs
   unless `--all`), then `REINDEX CONCURRENTLY` the ANN index with `--reindex`. `--dry_run` embeds + reports, writes
   nothing. (Semantic/hybrid retrieval and `lakebase_ann.prefilter` need embeddings; lexical/BM25 works without.)
   ⏳ The **BM25** index takes corpus stats at build time, so `--reindex` rebuilds it too after every reload.
