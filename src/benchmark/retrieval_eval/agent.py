@@ -310,11 +310,19 @@ def save_judgments() -> None:
         json.dump(_cache(), f)
 
 
+def _judge_as_of() -> str:
+    """The judge knows the as-of date the agents were told (ADR-0028): a query over all the data is already 'through'
+    that date, so a missing date filter is not a missing condition."""
+    return (f"\nDATA AS OF: the lakehouse holds nothing after {DATA_THROUGH}; a query or result over all the data is "
+            f"as of that date without any date filter." if DATA_THROUGH else "")
+
+
 def judge_fact(question: str, fact: str, text: str, where: str) -> dict:
     """Memoized on disk: the same question, fact and evidence always get the same verdict (across runs, approaches and
     re-runs), so judge noise can't make identical evidence pass once and fail the next time."""
     import hashlib
-    key = hashlib.sha256(json.dumps([_JUDGE_SYSTEM, JUDGE_MODEL, question, fact, text or "", where]).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps([_JUDGE_SYSTEM, JUDGE_MODEL, question, fact, text or "", where,
+                                     _judge_as_of()]).encode()).hexdigest()
     c = _cache()
     if key not in c:
         c[key] = _judge_fact(question, fact, text, where)
@@ -331,7 +339,8 @@ def _judge_fact(question: str, fact: str, text: str, where: str) -> dict:
         # An empty result states no value, so it can't contradict one; the context alone is judged separately.
         return {"ok": False, "verdict": "missing", "quote": "", "rationale": "The query returned no rows."}
     msg = [{"role": "system", "content": _JUDGE_SYSTEM},
-           {"role": "user", "content": f"QUESTION: {question}\nFACT: {fact}\nTEXT ({where}):\n{text[:JUDGE_WINDOW]}"}]
+           {"role": "user", "content": f"QUESTION: {question}\nFACT: {fact}{_judge_as_of()}\nTEXT ({where}):\n"
+                                       f"{text[:JUDGE_WINDOW]}"}]
     for attempt in range(2):
         resp = _client().chat.completions.create(model=JUDGE_MODEL, messages=msg, max_tokens=8000)
         raw = _as_text(resp.choices[0].message.content)
