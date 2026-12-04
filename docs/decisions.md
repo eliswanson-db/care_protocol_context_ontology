@@ -37,9 +37,16 @@ Decision (Eli):
 - **Closure holds the same data as the graph,** relationally. Its table cards are the graph R2RML's source tables,
   and it uses the same entity linker and the edges attached to the linked concepts. So closure and graph should agree
   on every question except those that need the route itself ("why" questions); the closure keeps distances, not paths.
-- **SPARQL was the preferred graph query** (Ontobricks `/dtwin/translate`, `/dtwin/execute`). On 2026-11-25 its
-  translator handled class and attribute patterns but not relationship patterns or aggregates, so the graph's one
-  query is SQL over the triplestore until it does.
+- **The graph's one query is SQL over the lakehouse, like every other approach (2026-12-03).** Its context is the
+  retrieved subgraph plus the same table cards closure gets (the tables its R2RML mapping reads), so graph and closure
+  differ only in what they retrieve; a "why" answer has to come from the retrieved paths. Rejected:
+  - SPARQL (Ontobricks `/dtwin/execute`): relationship patterns translate now, but FILTER, property paths and LIMIT
+    are silently dropped (a filter for age > 70 returned all 9,000 participants) and COUNT is rejected. Its SQL runs
+    over the mapped source tables, not the published triplestore.
+  - GraphQL: traversal only; no filters or aggregates.
+  - SQL over the triplestore table (until 2026-12-03): self-joins on one triple table, which made the graph's query
+    harder to write than anyone else's.
+  Results keep tier 1 (the context alone states every fact) apart from tier 2 (the one query's result is needed).
 - **Judging:**
   - verdicts are memoized on (question, fact, evidence);
   - every run keeps its evidence, and the hand check covers all runs;

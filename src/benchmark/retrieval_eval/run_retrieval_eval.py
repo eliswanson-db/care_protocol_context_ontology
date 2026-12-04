@@ -54,10 +54,10 @@ def retrieve(arm: str, question: str, qid: str) -> list[dict]:
 
 
 # How each approach is allowed to query in the one-shot step: its OWN native interface.
-# Protocol v3 (docs/decisions.md ADR-0028): every approach's one query is SQL over the same lakehouse. Closure tables
-# are joined to the data; the graph is queried in its own store, the triplestore table (recursive CTEs for subClassOf*).
-# Ontobricks' SPARQL translator (2026-11-25) handles neither relationship patterns nor aggregates, so it can't be the
-# graph's query language yet; the graph runner stays in the app's Trace tab.
+# Protocol v3 (docs/decisions.md ADR-0028): every approach's one query is SQL over the same lakehouse, so the approaches
+# differ only in what they retrieve. Closure and graph both get the tables the graph's R2RML mapping reads. Ontobricks'
+# SPARQL (2026-12-03) silently drops FILTER, property paths and LIMIT and rejects COUNT, so it can't be the graph's
+# query language; GraphQL can't filter or count. The graph runner stays in the app's Trace tab.
 INTERFACE = {"metric_view": "sql", "genie_ontology": "sql", "genie_ontology_dmvm": "sql", "rag": "sql",
              "closed_book": "sql", "closure_sql": "sql", "ontobricks": "sql", "genie_one": "answer"}
 INTERFACE_LABEL = {"sql": "SQL", "closure": "closure-tool call", "graph": "graph-runner call",
@@ -83,7 +83,7 @@ def run_cell(arm: str, q: dict) -> dict:
       1. Retrieve with the arm's own method.
       2. Judge each gold fact against the retrieved context. All stated -> tier 1 ("answered in context").
       3. Otherwise the agent may make ONE read-only SQL query (protocol v3, ADR-0028: every approach queries the same
-         lakehouse; the graph its triplestore table), using only what the context names. We run it and judge each
+         lakehouse), using only what the context names. We run it and judge each
          gold fact against the query and its rows; context and query count together -> tier 2.
       4. Neither -> tier 3. Every judgment keeps its rationale; `reason` is a one-line summary of why."""
     mlflow.update_current_trace(tags={"arm": arm, "qid": q["qid"], "cls": q["cls"]})

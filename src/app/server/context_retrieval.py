@@ -165,13 +165,10 @@ def graph_context(question: str, run_sql, graph: str) -> list[dict]:
         add(rows, hop, "guideline")
         frontier |= {x for r in rows for x in (r["subject"], r["object"]) if x.startswith(ONTO_NS)}
     linked = sorted(exact | {p + "*" for p in prefixes})
-    header = {"page_content": (f"Source: Ontobricks triple table {graph} (columns subject, predicate, object). "
-                               f"Node IRIs are {ONTO_NS}<Type>/<id> (e.g. {ONTO_NS}Patient/<patient_id>, "
-                               f"{ONTO_NS}Condition/E11.9, {ONTO_NS}DrugClass/DRUGCLASS-STATIN); predicate IRIs are "
-                               f"{ONTO_NS}<predicate>. Triples below are shown with that prefix removed. Query the graph with one SQL "
-                               f"statement over this table (self-joins on subject/object; "
-                               f"the object column mixes IRIs and literals of every type, so convert a literal with try_cast(object AS DATE / TIMESTAMP / DOUBLE): a plain CAST can fail on other predicates' rows, since Spark may evaluate it before the predicate filter; "
-                               f"WITH RECURSIVE for subClassOf*).\n"
+    header = {"page_content": (f"Source: Ontobricks graph {graph}. Node IRIs are {ONTO_NS}<Type>/<id> (e.g. "
+                               f"{ONTO_NS}Patient/<patient_id>, {ONTO_NS}Condition/E11.9, "
+                               f"{ONTO_NS}DrugClass/DRUGCLASS-STATIN); predicate IRIs are {ONTO_NS}<predicate>. Triples "
+                               f"below are shown with that prefix removed.\n"
                                f"Graph schema (predicate: subject type -> object type, count): {graph_schema(run_sql, graph)}"),
               "metadata": {"source": "ontobricks", "kind": "provenance", "graph": graph, "linked_entities": linked}}
     order = sorted(seen, key=lambda k: (seen[k], tiers[k] != "patient"))
@@ -191,7 +188,7 @@ def graph_context(question: str, run_sql, graph: str) -> list[dict]:
          "metadata": {"source": "ontobricks", "kind": "triple", "tier": tiers[k], "hop": seen[k], "graph": graph,
                       "subject": _short(k[0]), "predicate": _short(k[1]), "object": _short(k[2]),
                       "linked_entities": linked}}
-        for k in order]
+        for k in order] + [mapped_tables_doc(run_sql, "src/ontology/care_protocol.r2rml.ttl", "ontobricks")]
 
 
 # ------------------------------------------------ Genie Ontology -----------------------------------------------
@@ -372,10 +369,7 @@ def closure_context(question: str, run_sql, catalog: str, schema: str, term_sche
     if edges:
         docs.append({"page_content": "Edges attached to these concepts (protocol rules, value sets):\n" + "\n".join(edges),
                      "metadata": {"source": "closure", "kind": "edges"}})
-    docs.append({"page_content": ("Tables you can join the closure to (the same data the knowledge graph maps; "
-                                  "query with one SQL statement):\n"
-                                  + table_cards(run_sql, mapped_tables("src/ontology/care_protocol.r2rml.ttl"))),
-                 "metadata": {"source": "closure", "kind": "tables"}})
+    docs.append(mapped_tables_doc(run_sql, "src/ontology/care_protocol.r2rml.ttl", "closure"))
     return docs
 
 
@@ -386,6 +380,15 @@ import os as _os
 
 _REPO = _os.path.normpath(_os.path.join(_os.path.dirname(__file__), "..", "..", ".."))
 _CARDS: dict[tuple, str] = {}
+
+
+def mapped_tables_doc(run_sql, r2rml_rel: str, source: str) -> dict:
+    """The tables the graph's R2RML mapping reads, as table cards. Closure and graph both end their context with this
+    same document (protocol v3, ADR-0028): every approach writes its one query as SQL over the lakehouse, so the two
+    differ only in what they retrieve (closure distances vs graph triples and paths)."""
+    return {"page_content": ("Tables holding the same data the knowledge graph maps (query with one SQL statement):\n"
+                             + table_cards(run_sql, mapped_tables(r2rml_rel))),
+            "metadata": {"source": source, "kind": "tables"}}
 
 
 def mapped_tables(r2rml_rel: str) -> list[str]:

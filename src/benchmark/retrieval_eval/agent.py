@@ -191,8 +191,9 @@ APPROACH_DOES = {
                    "returns their ancestors, subtree and the patients recorded under it; nothing else",
     "genie_ontology": "Genie's own retrieval: inferred snippets mined from Genie spaces and query history, plus Pages",
     "genie_ontology_dmvm": "Genie's own retrieval on the DMVM workspace: inferred snippets plus Pages",
-    "rag": "the top 5 passages of the care-protocol documents (prose, no tables)",
-    "ontobricks": "the subgraph around the entities the question names, from the published Ontobricks graph",
+    "rag": "the top 20 passages of the care-protocol documents (prose, no tables)",
+    "ontobricks": "the subgraph around the entities the question names, from the published Ontobricks graph, plus "
+                  "the tables the graph maps",
     "closed_book": "nothing (the no-retrieval floor)",
 }
 APPROACH_DOES_LS = {
@@ -203,8 +204,9 @@ APPROACH_DOES_LS = {
                    "MED-RT nodes, returns their ancestors, subtree, class roots and the participants recorded under "
                    "them; nothing else",
     "genie_ontology": "Genie's own retrieval: inferred snippets mined from Genie spaces and query history, plus Pages",
-    "rag": "the top 5 passages of the study documents and monitoring visit reports (prose, no tables)",
-    "ontobricks": "the subgraph around the entities the question names, from the published ClinicalStudyLab graph",
+    "rag": "the top 20 passages of the study documents and monitoring visit reports (prose, no tables)",
+    "ontobricks": "the subgraph around the entities the question names, from the published ClinicalStudyLab graph, "
+                  "plus the tables the graph maps",
 }
 
 

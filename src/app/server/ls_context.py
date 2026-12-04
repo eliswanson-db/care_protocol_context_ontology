@@ -140,20 +140,18 @@ def graph_context(question: str, run_sql, graph: str) -> list[dict]:
         if not x.startswith(NS):
             return f"\"{x}\""
         return f"{_short(x)} \"{names[x]}\"" if x in names and names[x] != _short(x).split("/", 1)[-1] else _short(x)
-    header = {"page_content": (f"Source: Ontobricks triple table {graph} (columns subject, predicate, object). Node IRIs "
-                               f"are {NS}<Type>/<id> (e.g. {NS}Participant/CSL-A-103-0137, {NS}Disease/MONDO:0004982, "
-                               f"{NS}ConceptClass/WRC-V1); predicate IRIs are {NS}<predicate>. Triples below are shown "
-                               f"with that prefix removed. Query the graph with one SQL statement over this table "
-                               f"(self-joins on subject/object; the object column mixes IRIs and literals of every type, so convert a literal with try_cast(object AS DATE / TIMESTAMP / DOUBLE): a plain CAST can fail on other predicates' rows, since Spark may evaluate it before the predicate filter; WITH "
-                               f"RECURSIVE for subClassOf*).\nGraph schema (predicate: subject type -> object type, "
-                               f"count): {graph_schema(run_sql, graph)}"),
+    from .context_retrieval import mapped_tables_doc
+    header = {"page_content": (f"Source: Ontobricks graph {graph}. Node IRIs are {NS}<Type>/<id> (e.g. "
+                               f"{NS}Participant/CSL-A-103-0137, {NS}Disease/MONDO:0004982, {NS}ConceptClass/WRC-V1); "
+                               f"predicate IRIs are {NS}<predicate>. Triples below are shown with that prefix removed.\n"
+                               f"Graph schema (predicate: subject type -> object type, count): {graph_schema(run_sql, graph)}"),
               "metadata": {"source": "ontobricks", "kind": "provenance", "graph": graph, "linked_entities": sorted(seeds)}}
     return [header] + [
         {"page_content": f"({nm(k[0])}) -[{_short(k[1])}]-> ({nm(k[2])})  [{seen[k][1]}, hop {seen[k][0]}]",
          "metadata": {"source": "ontobricks", "kind": "triple", "tier": seen[k][1], "hop": seen[k][0], "graph": graph,
                       "subject": _short(k[0]), "predicate": _short(k[1]), "object": _short(k[2]),
                       "linked_entities": sorted(seeds)}}
-        for k in order]
+        for k in order] + [mapped_tables_doc(run_sql, "src/ontology/life_sciences/clinical_study.r2rml.ttl", "ontobricks")]
 
 
 # --------------------------------------------------- closure ---------------------------------------------------
@@ -299,11 +297,8 @@ def closure_context(question: str, run_sql, catalog: str) -> list[dict]:
     if edges:
         docs.append({"page_content": "Edges attached to these concepts (class definitions, drug classes):\n"
                                      + "\n".join(edges), "metadata": {"source": "closure", "kind": "edges"}})
-    from .context_retrieval import mapped_tables, table_cards
-    docs.append({"page_content": ("Tables you can join the closure to (the same data the knowledge graph maps; "
-                                  "query with one SQL statement):\n" + table_cards(
-                                      run_sql, mapped_tables("src/ontology/life_sciences/clinical_study.r2rml.ttl"))),
-                 "metadata": {"source": "closure", "kind": "tables"}})
+    from .context_retrieval import mapped_tables_doc
+    docs.append(mapped_tables_doc(run_sql, "src/ontology/life_sciences/clinical_study.r2rml.ttl", "closure"))
     return docs
 
 
