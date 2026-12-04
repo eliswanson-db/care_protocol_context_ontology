@@ -16,7 +16,7 @@
 # The data's as-of date: nothing is loaded after it. Every approach's agent is told it (ADR-0028).
 data_through: "2026-10-30"
 
-# Hand check (2026-11-25, protocol v3 final: 3 runs per cell). Every cell's three runs were audited
+# Hand check (2026-12-04, protocol v3 final: 3 runs per cell; graph queries the lakehouse, ADR-0028). Every cell's three runs were audited
 # (scripts/benchmark_audit.py) and its outcomes read; cells with a specific finding say what the check found;
 # the rest quote the harness's explanation. Where the check disagrees with the judge, hand_overrides wins.
 hand_verified:
@@ -31,53 +31,53 @@ hand_overrides:
     q7:
       tier: 3
       outcome: incomplete
-      note: "Hand check: one 'contradiction' quotes another patient's orders that were in the context; the other reads the patient's open-ended 2009 order -- exactly what the expected fact says -- as contradicting it. The agent did misread that open order as current therapy, so the cell is incomplete, not wrong."
+      note: "Hand check: every 'contradiction' quotes simvastatin orders of four OTHER patients (order ids acfdecff, 01a502c5, 2c70903c, 50ad49db) that the subgraph reached through Medication/312961. This patient's only statin record is the open-ended 2009-11-16 order, as the expected fact says (care_order_med). The queries confirm eligibility and age 61 but not the reason, so the cell is incomplete, not wrong."
 hand_notes:
   metric_view:
-    q1: "Verified: MEASURE(Poor Control Rate) by Clinic for MY2026 matches gold at every clinic; answered once told the data runs through 2026-10-30 (before: declined for lack of a date filter)."
-    q2: "Audited (no_query, no_query, no_query): The agent found gsd_compliance_metrics and spd_compliance_metrics but lacked a shared patient identifier to join A1c and statin evidence, so it never computed the 73 count. Agent: “no patient identifier column is exposed in the context to join the GSD A1c evidence with the SPD statin evidence for the same patient.”"
-    q3: "Audited (no_query, no_query, no_query): The retrieved ked/ssd/spd metric view definitions lack patient-level diabetes or kidney-complication diagnosis codes, so no query could run. Agent: “no table/view with diabetes or kidney-complication diagnosis codes at the patient level is provided in the context.”"
-    q4: "Audited (no_query, no_query, no_query): The retrieved metric view YAMLs define protocol adherence and lab metrics but contain no A1c target ranges by comorbidity level. Agent: “no table or document containing the care protocol text (v2025.1) or its A1c target recommendations by age/comorbidity is provided in the context.”"
-    q5: "Audited (incomplete, incomplete, incomplete): The retrieved views identify KED as using eGFR but lack the MY2026 LOINC code (98979-8) and KED_EGFR value set source."
-    q6: "Audited (no_query, no_query, no_query): The retrieved metric views (gsd_compliance_metrics, spd_compliance_metrics, protocol_drift_metrics) lack any drug-order, condition, lab, or contraindication-rule fields, so the agent declined to query. Agent: “no table/view with patient active drug orders, condition active dates, lab results, or drug-condition contraindication rules is named.”"
-    q7: "Audited (no_query, no_query, no_query): The retrieved metric-view YAMLs define SPD gap logic generically but lack any patient_id column, so the agent declined to query patient-specific diagnosis, age, or statin dispensing facts. Agent: “no column identifying individual patients (e.g., patient_id) is named in the context for the SPD compliance data.”"
-    q8: "Audited (no_query, no_query, no_query): The retrieved eed_compliance_metrics, gsd_compliance_metrics, and spd_compliance_metrics views define metrics only, missing the outside optometry letter entirely. Agent: “The context has no table recording diabetic eye exams performed outside the EHR (e.g., external exam records or patient-reported data).”"
+    q1: "Verified: MEASURE(Poor Control Rate) by Clinic for MY2026 equals gold at all eight clinics."
+    q2: "Audited (no_query, no_query, no_query): The retrieved views (gsd_compliance_metrics, spd_compliance_metrics) lack a patient identifier to join A1c and statin data, so no count was produced. Agent: “neither metric view exposes a patient identifier dimension, so GSD A1c results and SPD statin dispensing cannot be joined at the patient level.”"
+    q3: "Audited (no_query, no_query, no_query): The retrieved KED/SSD/SPD metric views lack any table or field for diabetes-with-kidney-complication diagnoses, so no query was run. Agent: “no table with patient diagnoses (e.g., diabetes with kidney complication codes) is named in the context.”"
+    q4: "Audited (no_query, no_query, no_query): The metric views (protocol_adherence_metrics, lab_result_metrics, gsd_compliance_metrics) lack any A1c target text, so no query was run. Agent: “No table or document in the context contains the text of care protocol v2025.1's A1c target recommendations by age/comorbidity.”"
+    q5: "Verified miss: 98979-8 appears in the context only as an example code in a column comment; the views name no eGFR value set."
+    q6: "Audited (no_query, no_query, no_query): The retrieved views (gsd_compliance_metrics, spd_compliance_metrics, protocol_drift_metrics) lack contraindication rules, orders, conditions, or lab data needed. Agent: “no table/view with contraindication rules, orders, conditions, or lab results is named in the context.”"
+    q7: "Audited (incomplete, no_query, no_query): run 0 returned NOT_MET / 'no statin dispensed' for the patient but not the diagnosis, age or the 2009 order; runs 1-2 declined (no patient dimension in the views)."
+    q8: "Audited (no_query, no_query, no_query): The retrieved metric view definitions lack any column or table recording outside-EHR eye exam documentation like consultation letters. Agent: “no table or column representing records of eye exams performed outside the EHR is provided in the context.”"
   closure_sql:
-    q1: "Verified: the closure context's table cards include gold_adherence_gsd (a graph-mapped source); one query reproduced the eight clinic rates."
-    q2: "Verified: 73 in 2 of 3 runs; run 2 returned 72 (a different 'last A1c' tie-break). Genuine run-to-run variance."
+    q1: "Verified: run 1 equals gold at every clinic. Run 0 also filtered evidence_datetime <= 2026-10-30, which drops 1-2 patients at five clinics (rates off in the third digit); run 2's filters matched no rows. 1 of 3: not a majority."
+    q2: "Verified: 73 in runs 0 and 2; run 1 returned 72 (a different last-A1c tie-break). Genuine run-to-run variance."
     q3: "Verified: patients_under(E11.2 or E10.2) = 1,881 in the context itself."
-    q4: "Audited (no_query, no_query, no_query): This approach only resolves diagnosis/drug concepts to ICD-10/RxNorm hierarchies, so it has no protocol_edges or A1c-target data for older adults with moderate comorbidity. Agent: “no protocol_edges rows for an \"older adult, moderate comorbidity\" population or associated A1c target are shown.”"
-    q5: "Audited (incomplete, incomplete, incomplete): The SQL found KED as the measure via protocol_edges but the value_set_segment query returned no rows, omitting the LOINC code and definition source."
-    q6: "Verified miss: the runs that queried counted 113 metformin patients (gold 48): they didn't take each patient's last eGFR."
-    q7: "Verified incomplete: it has the patient's E11.9 and the statin order in its context, but its query didn't return age or the SPD rule."
-    q8: "Audited (no_query, no_query, no_query): Only resolves diabetes diagnosis codes to patient lists, lacking any table for outside-EHR eye-exam records like the optometry letter. Agent: “no table in the context captures eye-exam records sourced from outside the EHR.”"
+    q4: "Audited (no_query, no_query, no_query): The agent only had generic a1c thresholds, lacking any age/comorbidity stratification needed for the 7.0-8.0% target. Agent: “The context has no protocol edge relating age/comorbidity ('older adult', 'moderate comorbidity') to an A1c threshold—only generic thresholds (a1c_good_lt_8, a1c_poor_gt_9) without age/comorbidity stratification.”"
+    q5: "Audited (one_query, one_query, one_query): The SQL query correctly returned measure KED, LOINC code 98979-8, and source CP sec5, fully answering the question."
+    q6: "Verified miss: runs 1-2 counted only the metformin / eGFR < 30 patients (48) and missed the ACE and statin pregnancy rules (gold 67); run 0 matched no rows."
+    q7: "Verified incomplete: the context has the patient's statin order and the queries return eligibility and age 61. Run 1's 'contradiction' reads that 2009 order (an order, not a dispense) as contradicting 'no statin dispensed'. Majority incomplete."
+    q8: "Audited (no_query, no_query, no_query): This approach only resolves diabetes diagnosis codes to patient lists, so it has nothing on outside-EHR eye exam records like the Northside Optometry letter. Agent: “no table in the context contains any record of eye exams performed outside the EHR.”"
   rag:
-    q1: "Audited (no_query, no_query, no_query): The retrieved care-protocol passages define the GSD measure but contain no per-clinic rate data to compute the answer. Agent: “no table or view with patient-level clinic, A1c, or GMI test data is named in the context.”"
-    q2: "Audited (no_query, no_query, no_query): The retrieved care-protocol passages lack patient-level A1c and statin data, so no query ran and the count of 73 is missing. Agent: “no table or view with patient-level diabetes eligibility, A1c results, or statin dispensing data is named.”"
-    q3: "Audited (no_query, no_query, no_query): The retrieved care-protocol and eye-exam letters lack any patient counts or diagnosis table data, so the agent declined to query. Agent: “no table or column names for diagnoses/conditions are given in the context.”"
+    q1: "Audited (no_query, no_query, no_query): Retrieved only prose care-protocol passages with no patient-level A1c or clinic data, so the agent declined to query and returned nothing. Agent: “no table with patient-level A1c results or clinic assignments is named in the context.”"
+    q2: "Audited (no_query, no_query, no_query): The retrieved care-protocol passages lack patient-level A1c, age, or statin data, so no count of 73 could be computed. Agent: “no table/view with patient-level diabetes, A1c result, age, or statin dispensing data is named in the context.”"
+    q3: "Audited (no_query, no_query, no_query): The retrieved care-protocol passages and eye-exam letters contain no patient-count data or diagnosis table, so the agent declined to query. Agent: “no table or column names for patient diagnoses are provided in the context.”"
     q4: "Verified: the Glycemic Targets passage states 7.0–8.0% for moderate comorbidity."
-    q5: "Audited (incomplete, incomplete, incomplete): The retrieved passages state KED uses eGFR and that only LOINC 98979-8 counts, but never name the KED_EGFR value-set definition source."
-    q6: "Audited (no_query, no_query, no_query): The retrieved passages contain only protocol prose and unrelated eye exam letters, lacking any orders, drugs, conditions, or lab data needed to compute the count. Agent: “no tables/columns for orders, drugs, conditions, or lab results are named in the context.”"
-    q7: "Audited (nothing, nothing, nothing): Retrieved nothing because care-protocol prose lacks this patient's diagnosis, age, and statin dispensation records."
-    q8: "Verified: the outside letter (Northside Optometry Group, 2026-09-02) is only in RAG."
+    q5: "Audited (incomplete, incomplete, incomplete): The retrieved passages state KED uses eGFR and MY2026 eGFR is LOINC 98979-8 only, but none names the KED_EGFR value-set definition. Agent: “no table/view with measure or LOINC value-set definitions is named in the context.”"
+    q6: "Audited (no_query, no_query, no_query): Retrieved only narrative protocol text and unrelated eye-exam letters, so it lacked patient medication, condition, and lab tables needed to count the 67 patients. Agent: “no database tables/columns (e.g., for medications, conditions, labs, or patients) are named in the context, only narrative protocol text and unstructured letters.”"
+    q7: "Audited (no_query, no_query, no_query): The agent retrieved only general SPD/statin protocol text and never queried patient-level data confirming the diabetes code, age, or missing dispensing. Agent: “no table with patient-level statin dispensing or SPD gap data is named in the context.”"
+    q8: "Verified: the outside letter LETTER-EYE-0b4f4745 (Northside Optometry Group, dilated exam 2026-09-02, no retinopathy) ranks first; it is in no other approach."
   genie_ontology:
-    q1: "Verified: one query on gold_adherence_gsd reproduced the eight rates once told the data ends 2026-10-30 (before: a date-boundary error)."
-    q2: "Audited (no_query, no_query, no_query): The agent declined to query because no age field is named for gold_adherence_gsd/gold_adherence_spd, leaving the count of 73 unretrieved. Agent: “no column for patient age (e.g., an age field) in gold_adherence_gsd/gold_adherence_spd is named in the context.”"
-    q3: "Audited (one_query, one_query, one_query): The SQL joined diabetes kidney-complication codes via the ICD-10 closure table with onset_date ≤2026-10-30, correctly returning 1,881 patients."
-    q4: "Audited (no_query, no_query, no_query): The retrieved Pages cover A1c recheck timing and general protocol rules but lack any age/comorbidity-stratified target of 7.0-8.0%. Agent: “no table or document provides age/comorbidity-stratified A1c targets for 'older adult with moderate comorbidity'.”"
-    q5: "Audited (one_query, one_query, one_query): The SQL correctly identifies KED and code 98979-8 for MY2026 but doesn't explicitly confirm eGFR's definition as the versioned KED_EGFR value set."
-    q6: "Verified miss: counted 65 metformin patients (gold 48): no last-eGFR logic."
-    q7: "Verified: its query uses a `status` column gold no longer has, from snippets mined from the deprecated dev dashboard (Genie's index hasn't refreshed)."
-    q8: "Audited (no_query, no_query, no_query): The retrieved EED/HEDIS Pages define the metric generically but lack any field for outside-EHR eye exam records, so no query ran. Agent: “no table or field describing external/outside-EHR eye exam records is named in the context.”"
+    q1: "Audited (one_query, one_query, one_query): The SQL grouped by clinic_id with the correct poor-control logic but omitted the date filter through 2026-10-30, so results may include later-year data."
+    q2: "Audited (no_query, no_query, no_query): The agent declined to query because no patient-ID or age columns were retrieved to join gold_adherence_gsd with gold_adherence_spd for the 65-75 filter. Agent: “no column names are given for patient identifiers (to join gold_adherence_gsd with gold_adherence_spd) or for patient age on the gold_adherence_gsd table, so an age 65-75 filter and cross-measure join cannot be constructed.”"
+    q3: "Audited (one_query, one_query, one_query): The SQL joined conditions to the ICD-10 closure table and correctly computed 1,881 patients, matching the gold value."
+    q4: "Audited (no_query x3): the Pages retrieved give recheck timing and a different tier's 8.0%; the moderate-comorbidity 7.0–8.0% target isn't in them."
+    q5: "Audited (one_query, one_query, one_query): The SQL query correctly returned KED as the measure, LOINC 98979-8 for MY2026, and value_set_segment as the defining table, matching all facts."
+    q6: "Verified miss: all runs count per drug class over every contraindication reason (biguanide 65, ACE 11, statin 9; one run totals 84) instead of the three rules' patients (gold 67, of which 48 metformin / eGFR < 30)."
+    q7: "Audited (query_failed, query_failed, query_failed): The SQL query failed on an unresolved \"status\" column, so no patient-specific diagnosis, age, or statin gap facts were retrieved."
+    q8: "Audited (no_query, no_query, no_query): The retrieved EED Pages give only generic metric definitions, lacking the Northside Optometry consultation letter evidence. Agent: “no table or column in the context records external/outside-EHR eye exam evidence beyond evidence_datetime in gold_adherence_eed.”"
   ontobricks:
-    q1: "Verified: answered in 1 of 3 runs (patients now carry attributedTo Clinic); run 1 got 7 of 8 clinics (CLINIC-05 32.89% vs 32.6%); run 0 returned no rows. SQL over the triple table needs several self-joins in one try."
-    q2: "Verified: answered in 1 of 3 runs; the other runs declined."
-    q3: "Verified: 1,881 in 2 of 3 runs over hasConditionRecord / recordsCondition / subClassOf with the onset date (now in the graph)."
-    q4: "Audited (no_query, no_query, no_query): The subgraph only linked LoincPart/Measure triples, lacking any age/comorbidity-to-A1c-target relation needed for the 7.0-8.0% answer. Agent: “no data links age/comorbidity stratification or protocol version to an A1c target threshold.”"
-    q5: "Verified incomplete: KED and 98979-8 (containsTest, MY2026) are found; the value-set location isn't named in 2 of 3 runs."
-    q6: "Audited (wrong, query_failed, not_found): The SQL counted 46 patients for metformin/eGFR<30 instead of the gold 48, undercounting matches."
-    q7: "Audited (wrong, wrong, wrong): The SQL found an active open-ended statin order from 2009, wrongly implying coverage rather than a true gap."
-    q8: "Audited (no_query, no_query, no_query): The retrieved subgraph has only diagnosis/medication/care-gap triples, lacking any outside letter or optometry record of the eye exam. Agent: “no table/column in the context records diabetic eye exams (or any note of exams performed outside the EHR) for patients.”"
+    q1: "Verified: runs 0-1 reproduce the eight clinic rates from gold_adherence_gsd, a table the graph maps (its one query is SQL over the lakehouse, ADR-0028); run 2's filters matched no rows."
+    q2: "Audited (one_query, one_query, one_query): The SQL joined GSD and SPD gold tables correctly, returning 73 patients matching the gold answer."
+    q3: "Audited (one_query, one_query, one_query): The SQL query filtered diabetes-kidney ICD-10 codes with onset before 2026-10-30, correctly returning 1,881 matching the gold."
+    q4: "Audited (no_query, no_query, no_query): The graph only had generic thresholds (a1c_good_lt_8, a1c_poor_gt_9), lacking age/comorbidity-stratified targets like the 7.0-8.0% range. Agent: “no table or graph edge provides age/comorbidity-stratified A1c targets for 'older adult with moderate comorbidity' — only generic thresholds (a1c_good_lt_8, a1c_poor_gt_9) exist without age/comorbidity stratification.”"
+    q5: "Verified: all three runs return KED and 98979-8 through the KED_EGFR segment for MY2026; run 0 was judged incomplete for not stating that the value set is versioned by year. 2 of 3."
+    q6: "Verified miss: runs 0 and 2 returned 19 (statin and ACE rules only, no metformin / eGFR); run 1 matched no rows. Gold 67."
+    q7: "Audited (wrong, wrong, wrong): The SQL found eligible_flag=true with no evidence_drug, but the graph actually shows an open-ended simvastatin order overlapping 2026, contradicting the no-statin claim."
+    q8: "Verified miss: the outside letter is a document, not in the graph or its tables; runs 1-2 confirm only the EHR gap."
   genie_one:
     q1: "Audited (in_context, in_context, in_context): Genie One's own answer directly stated all eight clinics' poor-control rates matching the gold values exactly."
     q2: "Audited (in_context, in_context, in_context): Genie One's own answer explicitly states the figure 73, matching the gold fact exactly."
@@ -87,7 +87,6 @@ hand_notes:
     q6: "Audited (in_context, in_context, in_context): Genie One's answer correctly states all gold facts: 67 patients total, with 48 metformin/eGFR<30, 11 ACE-inhibitor/pregnancy, and 9 statin/pregnancy cases."
     q7: "Audited (in_context, in_context, in_context): Genie One's answer directly states all gold facts: E11.9 diabetes diagnosis, age 61, no 2026 statin dispensed, and SPD gap reason."
     q8: "Verified wrong, structural: the letter is only in Lakebase, which Genie One can't reach."
-
 questions:
   - id: q1
     short: "GSD poor control by clinic"

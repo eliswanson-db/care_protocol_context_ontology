@@ -16,7 +16,7 @@
 # The data's as-of date: nothing is loaded after it. Every approach's agent is told it (ADR-0028).
 data_through: "2026-10-31"
 
-# Hand check (2026-11-25, protocol v3 final: 3 runs per cell). Every cell's three runs were audited
+# Hand check (2026-12-04, protocol v3 final: 3 runs per cell; graph queries the lakehouse, ADR-0028). Every cell's three runs were audited
 # (scripts/benchmark_audit.py) and its outcomes read; cells with a specific finding say what the check found;
 # the rest quote the harness's explanation. Where the check disagrees with the judge, hand_overrides wins.
 hand_verified:
@@ -27,66 +27,62 @@ hand_verified:
   ontobricks: [lq1, lq2, lq3, lq4, lq5, lq6, lq7, lq8, lq9]
   genie_one: [lq1, lq2, lq3, lq4, lq5, lq6, lq7, lq8, lq9]
 hand_overrides:
-  ontobricks:
-    lq1:
+  closure_sql:
+    lq5:
       tier: 2
       outcome: one_query
-      note: "Hand check: runs 1 and 2 both return −12.66 / −2.30 for arm codes CSL101 / PBO over EndpointResult percentChange (R2); the judge rejected run 2 over arm naming (CSL101 vs 'CSL-101 10 mg'). Answered in 2 of 3 runs."
-    lq5:
-      tier: 3
-      outcome: incomplete
-      note: "Hand check: it describes where body weight sits in the graph (WeightObservation, DSS WEIGHT) instead of SDTM VS / VSSTRESN; that is incomplete, not a contradiction."
+      note: "Hand check: runs 0 and 2 return the same rows (silver_vs, VSTESTCD = WEIGHT, kg, R2 / EP-A-WT24.R2) plus a row with no unit; run 0 was judged contradicted for it. The 545 WEIGHT rows with no unit also have no value (missing measurements, not another unit), so that row doesn't contradict kg. Answered in 2 of 3 runs."
 hand_notes:
   metric_view:
-    lq1: "Verified: MEASURE(Mean Percent Change) by Arm for CSL-A, protocol 2.0, = −12.66 / −2.30 in 2 of 3 runs; run 1 used base column names (STUDYID) and failed."
-    lq2: "Audited (no_query, no_query, no_query): The retrieved metric views lack any baseline BMI column, so the agent couldn't subset or compute the mean percent change. Agent: “no column or table providing baseline BMI is exposed in the context.”"
-    lq3: "Audited (no_query, no_query, no_query): The retrieved metric views (endpoint_result, endpoint_candidate, participant_population) lack any medical-history or comorbidity column, so no query could be run. Agent: “no table or column with participant medical history (comorbidities) is named in the context.”"
-    lq4: "Audited (no_query, no_query, no_query): The amendment_impact_metrics view describes the ±7-to-±14-day window change but omits the 2025-10-27 effective date and OSA addition. Agent: “context describes the Amendment 1 rule change (±7-day to ±14-day window) but no table or column giving the effective date it took effect.”"
-    lq5: "Audited (no_query, no_query, no_query): Retrieved endpoint-rule metric views but lacked any VS domain/VSSTRESN storage or unit details, so the agent declined to query. Agent: “the context names no column or table giving the storage location/unit of the body-weight analysis value (e.g., no AVAL/unit field or table description is provided).”"
-    lq6: "Audited (no_query, no_query, no_query): The retrieved views (participant_population_metrics, endpoint_result_metrics, amendment_impact_metrics) lack any medication/GLP-1 column, so no query was possible. Agent: “no table or column with medication (concomitant medication / GLP-1 / appetite suppressant) data is named.”"
-    lq7: "Audited (not_found, no_query, no_query): The SQL query found PPSFL=N and reconciliation=ENROLLED_BUT_RULE_INELIGIBLE but omitted the specific EXC-MH pancreatitis criterion."
-    lq8: "Audited (no_query, no_query, no_query): The retrieved metric views lack BMI values and comorbidity data, so no query could identify Amendment 1 qualifiers. Agent: “no table or column exposes participant BMI values or the specific weight-related comorbidity (e.g., obstructive sleep apnea) used to satisfy the BMI inclusion criterion.”"
-    lq9: "Audited (no_query, no_query, no_query): The retrieved YAML views (amendment_impact_metrics, endpoint_result_metrics, endpoint_candidate_metrics) contain no monitoring-visit text explaining SITE-118's Week 24 delay. Agent: “no table or view containing monitoring visit reports or free-text explanations for SITE-118's Week 24 visit delays is named in the context.”"
+    lq1: "Verified: MEASURE(Mean Percent Change) by Arm for R2 = −12.66 / −2.30 (CSL101 / PBO)."
+    lq2: "Audited (no_query, no_query, no_query): The retrieved views lack a baseline BMI column, so the agent couldn't subset or compute the BMI≥35 percent-change values. Agent: “no column for baseline BMI is exposed in the provided context.”"
+    lq3: "Audited (no_query, no_query, no_query): The retrieved metric views (endpoint_result, endpoint_candidate, participant_population) lack any medical history or comorbidity columns, so no query could compute the 3,123 count. Agent: “no table or column describing medical history conditions or weight-related comorbidities (per protocol 1.0 section 5.1) is provided in the context.”"
+    lq4: "Audited (no_query, no_query, no_query): The amendment_impact_metrics view describes the ±7 to ±14 day window change but lacks the effective date and OSA comorbidity addition. Agent: “no column or table provides the effective date of CSL-A Amendment 1.”"
+    lq5: "Audited (no_query, no_query, no_query): The retrieved YAML views lacked any mention of silver_vs, VSSTRESN, or EP-A-WT24.R2, so no fields answered the question. Agent: “no column or value in the context specifies the unit of the analysis value (e.g., kg vs lb) for body weight.”"
+    lq6: "Audited: the flagged '101' is the arm name, not a count; the views have no medication data."
+    lq7: "Audited (no_query, not_found, no_query): The retrieved view definitions (endpoint_result_metrics, participant_population_metrics, amendment_impact_metrics) lack any USUBJID or PPS-exclusion-reason field, so the agent declined to query. Agent: “No table or view in the context exposes a USUBJID/participant identifier alongside a PPS-exclusion reason field, so the specific participant CSL-A-103-0137 cannot be filtered or its exclusion reason retrieved.”"
+    lq8: "Audited (no_query, no_query, no_query): The retrieved views lack participant-level BMI, screening date, and OSA comorbidity flags needed to compute the Amendment-1-only eligibility count. Agent: “no table/view exposes participant-level BMI value, screening date, or a comorbidity/OSA flag needed to determine BMI-only eligibility via Amendment 1.”"
+    lq9: "Audited (no_query, no_query, no_query): The retrieved views (amendment_impact_metrics, endpoint_result_metrics, endpoint_candidate_metrics) lack any monitoring visit report text explaining SITE-118's delays. Agent: “no table or view containing monitoring visit reports (or text explaining why visits were late) is provided in the context.”"
   closure_sql:
-    lq1: "Verified miss: the query filtered rule_version = 'EP-A-WT24.R2', but that column holds 'R2' (the id is endpoint_version). The table cards give column names, not example values."
-    lq2: "Verified miss: the same rule_version filter returned no rows."
-    lq3: "Verified: 3,123 from the WRC-V1 roots minus carve-outs, joined to randomized CSL-A participants."
+    lq1: "Audited (one_query, one_query, one_query): The SQL query joined endpoint results to participant arms filtered by protocol/SAP 2.0, correctly returning CSL101 −12.66% and PBO −2.30%."
+    lq2: "Verified miss: all three queries failed casting a BMI extracted from free text (gold_eligibility_criterion.detail) to DOUBLE. The '101' and '2.30' in the context are an arm name and another subgroup's value."
+    lq3: "Audited (one_query, one_query, one_query): The SQL joined medical-history terms under WRC-V1 with randomized CSL-A participants, correctly returning 3,123, matching the gold value."
     lq4: "Verified: the linked study_version row states both Amendment 1 changes and 2025-10-27."
-    lq5: "Audited (incomplete, query_failed, incomplete): The SQL join across silver_vs and rule_version/study_version returned zero rows, so no weight location, unit, or rule version was confirmed."
-    lq6: "Verified: 20 / 40 in run 0; runs 1–2 returned no rows. Not a majority."
-    lq7: "Verified: the participant's MH code rolled up through the closure (MONDO:0006515 → MONDO:0004982) and the EXC-MH class root."
-    lq8: "Verified miss: its BMI-and-criteria query returned 0 (gold 60)."
-    lq9: "Audited (no_query, no_query, no_query): This approach only resolves disease/drug concepts to ontology nodes and has no table of monitoring visit reports to explain SITE-118's late Week 24 visits. Agent: “no table containing monitoring visit reports or reasons for late visits is named in the context.”"
+    lq5: "Audited (wrong, query_failed, one_query): The SQL correctly found silver_vs/WEIGHT/kg/EP-A-WT24.R2 but also returned a duplicate row with unit None, contradicting a single consistent kg unit."
+    lq6: "Audited (one_query, one_query, one_query): The SQL joined CM records to prohibited RxNorm codes and arm, correctly returning CSL101=20, PBO=40 matching gold."
+    lq7: "Audited (one_query, one_query, one_query): The SQL query returned PPSFL=N with a major EXC-MH eligibility violation, but never identified acute pancreatitis as the underlying exclusionary diagnosis."
+    lq8: "Verified: run 2 returned 60 (gold). Runs 0-1 returned 71: they required OSA but didn't exclude participants who also had a protocol-1.0 comorbidity. 1 of 3."
+    lq9: "Audited (no_query, no_query, no_query): This approach only resolves disease/drug-class concepts to ontology nodes and lacks any monitoring visit or SITE-118 visit-timing data. Agent: “no table or field containing monitoring visit reports (or any SITE-118 visit-level/late-visit-reason data) is named in the context.”"
   rag:
-    lq1: "Audited (no_query, no_query, no_query): The retrieved monitoring visit reports lack any body weight or SAP v2.0-rule data, so the agent declined to query. Agent: “The context contains only monitoring visit reports, not any table with patient-level body weight or percent-change-from-baseline data or an analysis-rule (SAP v2.0/'protocol 2.0') definition.”"
-    lq2: "Audited (no_query, no_query, no_query): The retrieved monitoring visit reports contain no patient-level weight, BMI, arm, or analysis-set data, so no query was possible. Agent: “no table with patient-level body weight, BMI, arm, or analysis-set data is named in the context.”"
-    lq3: "Audited (no_query, no_query, no_query): The retrieved passages lack any participant-level comorbidity or medical history data needed to count the 3,123 total. Agent: “no table with participant medical history / comorbidity data or protocol 1.0 section 5.1 definitions is named in the context.”"
-    lq4: "Audited (no_query, no_query, no_query): The five retrieved monitoring visit reports contain no mention of Amendment 1's content or effective date, so the agent found nothing. Agent: “no table or document content describing CSL-A Amendment 1's changes or effective date is present in the context.”"
-    lq5: "Audited (no_query, no_query, no_query): Retrieved only monitoring visit reports and an unrelated SAP, lacking VS domain, VSSTRESN unit, or EP-A-WT24.R2 details. Agent: “no table/view, column, or endpoint-rule-version information is provided for CSL-A standardized body weight data.”"
-    lq6: "Audited (no_query, no_query, no_query): The retrieved monitoring reports only contain narrative deviation excerpts, lacking any aggregated per-arm medication-start counts. Agent: “No table/view with participant-level arm assignment or medication start dates is named; only free-text monitoring report excerpts are provided.”"
-    lq7: "Audited (no_query, no_query, no_query): The retrieved monitoring reports cover sites 103, 139, and 137 but never mention participant CSL-A-103-0137's eligibility violation or pancreatitis diagnosis. Agent: “The context contains no table/view with per-protocol set exclusion reasons for participant CSL-A-103-0137.”"
-    lq8: "Audited (no_query, no_query, no_query): The retrieved passages explain Amendment 1's OSA rationale but lack participant-level BMI/comorbidity data needed to compute the count of 60. Agent: “no table with participant-level screening BMI, comorbidity, or eligibility data is named in the context.”"
-    lq9: "Audited (no_query, no_query, no_query): The retrieved reports (2026-03-24 to 2026-07-24) omit the 2025-09-18 report's spreadsheet-miscalculation explanation for the late Week 24 visits. Agent: “no table/view with monitoring visit report findings/narrative text is named in the context.”"
+    lq1: "Audited (no_query, no_query, no_query): Retrieved the SAP v2.0 rule definitions but lacked actual weight data, so the agent declined to query and never computed the −12.66%/−2.30% values. Agent: “No table/column names for body weight records, baseline/follow-up weights, or treatment arm assignment are provided in the context.”"
+    lq2: "Audited (no_query, no_query, no_query): The retrieved passages describe protocol rules and monitoring reports but omit any computed mean percent weight change by arm. Agent: “no table with patient-level body weight, BMI, arm, or demographic data is named in the context.”"
+    lq3: "Audited (no_query, no_query, no_query): The retrieved passages define weight-related comorbidities but lack any medical history/MH table to count the 3,123 participants. Agent: “no table/column with medical history conditions (e.g. medical history or MH domain data) is named in the context.”"
+    lq4: "Verified: the Amendment 1 passages (summary of changes, effective date, criterion 3 as amended) state all three parts. Answered in context once the judge may quote each part of a fact separately (2026-12-04)."
+    lq5: "Audited (incomplete, incomplete, incomplete): The passages state body weight lives in SDTM VS domain with VSTESTCD=WEIGHT but omit VSSTRESN/kg and the EP-A-WT24.R2 rule version. Agent: “No table, view, or column names are given in the context—only narrative SAP text and findings—so no SQL query can be constructed.”"
+    lq6: "Audited: the flagged '101' is the arm name, not a count; the passages give the prohibited-medication rule, not per-arm counts."
+    lq7: "Audited (incomplete, incomplete, incomplete): The CSL-A SITE-103 monitoring report states the EXC-MH eligibility deviation but omits the specific acute pancreatitis diagnosis. Agent: “Context contains only text documents (monitoring reports), not a queryable table/column with participant exclusion reasons.”"
+    lq8: "Audited (no_query, no_query, no_query): The retrieved passages describe Amendment 1's OSA addition but contain no participant-level BMI or comorbidity data to count the 60 participants. Agent: “no table with participant-level screening BMI or comorbidity data is named in the context.”"
+    lq9: "Audited (no_query, no_query, no_query): The agent retrieved the 2025-09-18 triggered report but its passage omitted the spreadsheet miscalculation explanation, leaving the root cause missing. Agent: “no table with structured monitoring visit report data or Week 24 delay reasons is named; context is only unstructured document text, not a queryable table/column schema.”"
   genie_ontology:
-    lq1: "Verified: one query on endpoint_result_metrics (Rule Version R2) = −12.66 / −2.30."
-    lq2: "Audited (no_query, no_query, no_query): The retrieved snippets and Pages lacked any baseline BMI column, so the agent declined to query, leaving the BMI≥35 result missing entirely. Agent: “No column or table in the context provides baseline BMI for participants, so a BMI≥35 filter cannot be constructed.”"
-    lq3: "Audited (no_query, no_query, no_query): The agent found the WRC-V1/V2 definition page but had no table linking participants' diagnoses to MONDO codes, so it declined to query and never produced the 3,123 count. Agent: “no table linking CSL-A participants' medical history diagnoses to MONDO concept codes is named in the context.”"
-    lq4: "Verified: the Protocol amendments Page states both changes and 2025-10-27."
-    lq5: "Verified: the dataset-guide and unit Pages state silver_vs WEIGHT, VSSTRESN kg, and R2."
-    lq6: "Audited (no_query, no_query, no_query): The agent declined to query, having only prohibited-medication and protocol Pages but no tables for first-dose dates, arm assignment, or concomitant-medication start dates. Agent: “no table/column is identified for CSL-A participant first-dose dates, arm assignment, or concomitant-medication start dates needed to detect prohibited medications started on or after first dose.”"
-    lq7: "Audited (no_query, no_query, no_query): The agent found Pages on general exclusion rules but had no table/column linking CSL-A-103-0137 to its EXC-MH pancreatitis deviation. Agent: “no table or column is named that records the specific per-protocol-set exclusion reason for an individual participant like CSL-A-103-0137.”"
-    lq8: "Audited (no_query, no_query, no_query): The agent declined to query, lacking participant-level BMI, screening date, and comorbidity data needed to compute the 60-participant count. Agent: “No table in the context provides participant-level screening date, BMI value, or diagnosis/comorbidity data needed to identify which CSL-A participants had BMI 27–30 and qualified only via the Amendment 1 OSA addition.”"
-    lq9: "Audited (no_query, no_query, no_query): The retrieved snippets and Pages lack any identifier for SITE-118 or the spreadsheet miscalculation explaining the late visits. Agent: “no table or column in the context identifies \"SITE-118\" or provides monitoring visit report reasons for late visits.”"
+    lq1: "Verified: runs 1-2 query endpoint_result_metrics for EP-A-WT24.R2 and return −12.66 / −2.30; run 0 declined. 2 of 3."
+    lq2: "Audited (no_query, no_query, no_query): The agent retrieved snippets and Pages on CSL-A protocol rules but found no table/column for baseline BMI, so it declined to query and never produced the −12.74%/−2.30% values. Agent: “no table or column for baseline BMI is named in the context.”"
+    lq3: "Audited (no_query, no_query, no_query): The agent declined to query since no table links CSL-A medical history diagnosis codes to MONDO concepts, so it never produced the count of 3,123. Agent: “no table linking CSL-A participants' medical history diagnosis codes to MONDO concepts is named in the context.”"
+    lq4: "Audited (in_context, in_context, in_context): The Protocol amendments (CSL-A) Page states Amendment 1 (v2.0) widened the Week 24 window to ±14 days and added OSA, effective 2025-10-27."
+    lq5: "Audited (in_context, in_context, in_context): The Pages state body weight resides in silver_vs (VSTESTCD='WEIGHT'), VSSTRESN is in kg, and EP-A-WT24.R2 governs Week 24."
+    lq6: "Audited: the flagged '101' is the arm name, not a count."
+    lq7: "Audited (no_query, no_query, no_query): The agent declined to query, lacking any table linking participant CSL-A-103-0137 to a specific PPS exclusion reason. Agent: “no table/column in context stores a per-participant reason for PPS exclusion (e.g., major deviation cause) for participant CSL-A-103-0137.”"
+    lq8: "Audited (no_query, no_query, no_query): The agent declined to query since no retrieved table links patient-level BMI, screening date, and comorbidity history for CSL-A. Agent: “no table with patient-level screening date, BMI, or comorbidity membership per CSL-A participant is named.”"
+    lq9: "Audited (no_query, no_query, no_query): The retrieved snippets and Pages lack any table or narrative identifying SITE-118 or explaining its Week 24 visit delays. Agent: “no table/column identifies \"SITE-118\" or provides monitoring-visit-report narrative reasons for late visits.”"
   ontobricks:
-    lq1: "Hand check: runs 1 and 2 both return −12.66 / −2.30 for arm codes CSL101 / PBO over EndpointResult percentChange (R2); the judge rejected run 2 over arm naming (CSL101 vs 'CSL-101 10 mg'). Answered in 2 of 3 runs."
-    lq2: "Audited (not_found, no_query, no_query): The SQL joined derivedUnder, baselineKg, and height filters but returned zero rows, missing CSL-101 −12.74% vs placebo −2.30%."
-    lq3: "Verified wrong: 5,627 (not 3,123): didn't restrict to CSL-A or subtract the WRC-V1 carve-outs."
-    lq4: "Verified: StudyVersion/CSL-A.P2.0 changeSummary and effectiveDate in 2 of 3 runs."
-    lq5: "Hand check: it describes where body weight sits in the graph (WeightObservation, DSS WEIGHT) instead of SDTM VS / VSSTRESN; that is incomplete, not a contradiction."
-    lq6: "Verified: 20 / 40 in all 3 runs via ConMedRecord startDate vs firstDoseDateTime and drug memberOf / hasPhysiologicEffect."
-    lq7: "Verified incomplete: it found the deviation (violatesCriterion EXC-MH) and the coded MH, but didn't walk subClassOf to the root."
-    lq8: "Audited (no_query, one_query, no_query): The subgraph had concept/comorbidity links but no participant-level BMI or weight/height data, so the agent declined to query and returned nothing. Agent: “no participant-level BMI value or screening-visit weight/height observation (with a known \"Screening\" visit code) is provided to compute each participant's BMI.”"
-    lq9: "Audited (no_query, no_query, no_query): The subgraph retrieved only EndpointDefinition/Site linkage and FAS population triples, lacking any monitoring visit report or lateness narrative. Agent: “no monitoring visit report data or narrative fields about visit lateness/reasons are present in the context.”"
+    lq1: "Audited (one_query, one_query, one_query): The SQL grouped by ARMCD with the correct filters and returned CSL101 −12.66% and PBO −2.30%, matching the gold values."
+    lq2: "Verified: run 1 returned −12.74 / −2.30 (gold); run 0 matched no rows, run 2 failed casting a BMI parsed from free text. 1 of 3."
+    lq3: "Audited (one_query, one_query, one_query): The SQL traversed WRC-V1's subClassOf hierarchy excluding exclusion-roots to count randomized CSL-A participants, correctly returning 3123."
+    lq4: "Audited (in_context, in_context, in_context): The subgraph's changeSummary and effectiveDate triples on StudyVersion/CSL-A.P2.0 state both the window-widening/OSA changes and the 2025-10-27 date."
+    lq5: "Audited (incomplete, incomplete, incomplete): The SQL confirmed WEIGHT stored in silver_vs with kg unit and rule EP-A-WT24.R2, but never selected VSSTRESN or the protocol/SAP versions."
+    lq6: "Verified: runs 0-1 return CSL101 20 / PBO 40 (gold); run 2 guessed kb_edge predicate names and matched no rows. 2 of 3."
+    lq7: "Verified incomplete: the queries return the EXC-MH eligibility violation and PPSFL = N, but the participant's pancreatitis path (MONDO:0006515 -> MONDO:0004982) is not in the retrieved subgraph."
+    lq8: "Verified miss: runs 0 and 2 returned 71 (OSA required, protocol-1.0 comorbidities not excluded; gold 60); run 1 declined."
+    lq9: "Verified miss: the flagged '176' is a coincidence; the root-cause monitoring report is a document, not in the graph."
   genie_one:
     lq1: "Audited (in_context, in_context, in_context): Genie One's own answer states both arm values directly, matching the gold figures exactly."
     lq2: "Audited (in_context, in_context, in_context): Genie One's answer directly states CSL-101 −12.74% and placebo −2.30%, matching the gold facts."
@@ -97,7 +93,6 @@ hand_notes:
     lq7: "Audited (in_context, in_context, in_context): Genie One's answer directly states the EXC-MH eligibility violation and acute pancreatitis-to-pancreatitis subsumption from the retrieved documents."
     lq8: "Audited (in_context, in_context, in_context): Genie One's answer directly states the 60-participant figure, matching the gold fact from its retrieved documents."
     lq9: "Verified wrong, structural: the monitoring reports are only in Lakebase, which Genie One can't reach."
-
 questions:
   - id: lq1
     short: "Week 24 % change by arm (R2)"
