@@ -87,7 +87,8 @@ DATA_THROUGH = os.environ.get("CARE_DATA_THROUGH", "")
 
 def _as_of() -> str:
     return (f" The lakehouse holds data through {DATA_THROUGH}: nothing is loaded after that date, so a question's "
-            f"'through {DATA_THROUGH}' needs no filter on dates beyond what the data already holds."
+            f"'through {DATA_THROUGH}' needs no filter on dates beyond what the data already holds. A table or view "
+            f"with no date column is therefore already as of {DATA_THROUGH}; that is not a reason to decline."
             if DATA_THROUGH else "")
 
 
@@ -236,7 +237,7 @@ def explain(question: str, approach: str, outcome: dict, ls: bool = False) -> st
     return _as_text(resp.choices[0].message.content).strip().strip('"')[:220]
 
 
-# --- Evidence-based fact judge: the verdict must come with a verbatim quote, and the quote is checked in code --------
+# --- Evidence-based fact judge: the verdict must come with verbatim quotes, and each quote is checked in code --------
 JUDGE_MODEL = os.environ.get("CARE_JUDGE_MODEL", "databricks:/databricks-claude-sonnet-5").replace("databricks:/", "")
 # The judge reads the WHOLE context the agent read (contexts run to ~55k characters; a 24k cut hid late facts from the
 # judge while the agent saw them, which penalized the longest contexts: the graph, Genie Ontology, closure).
@@ -248,8 +249,10 @@ _JUDGE_SYSTEM = (
     "query says what the rows are (the table, the filters, e.g. segment KED_EGFR for 2026), and the rows must show the "
     "values (a filter alone, with no rows confirming it, states nothing). The rows must show the fact (allow "
     "formatting differences: a rate as a fraction or percent, rounding to 3 significant figures, a count as the number "
-    "of rows, codes with or without a prefix). The quote must state the fact ON ITS OWN, read by someone who does not "
-    "already know the answer; if you have to add an inference to get from the quote to the fact, it is not stated. "
+    "of rows, codes with or without a prefix). The quotes must state the fact ON THEIR OWN, read by someone who does "
+    "not already know the answer; if you have to add an inference to get from the quotes to the fact, it is not "
+    "stated. A fact with several parts may be stated across several places in the TEXT (e.g. one passage gives the "
+    "change, another its effective date); quote each part, and every part must be stated about the same entity. "
     "Reply with JSON only: "
     "Decide 'stated' exactly as above; the contradiction check below never changes it. If the fact is NOT stated, "
     "also say whether the TEXT CONTRADICTS it: it gives a DIFFERENT VALUE for the same thing -- a different number, "
@@ -258,7 +261,8 @@ _JUDGE_SYSTEM = (
     "value more narrowly (e.g. naming two of the three codes behind the same count), is NOT a contradiction. "
     "Reply with JSON only: "
     '{"stated": true|false, "contradicted": true|false, '
-    '"quote": "<the shortest verbatim span of the TEXT that states it, or that contradicts it, or empty>", '
+    '"quotes": ["<the shortest verbatim span(s) of the TEXT that state it (one per part), or that contradict it; '
+    'empty list if none>"], '
     '"why": "<one short sentence>"}'
 )
 
@@ -335,21 +339,24 @@ def _judge_fact(question: str, fact: str, text: str, where: str) -> dict:
         d = _loads_lenient(raw)
         if not d:
             raise HarnessError("judge_fact: unparseable judge reply")
-        stated, quote, why = bool(d.get("stated")), str(d.get("quote") or ""), str(d.get("why") or "")
+        quotes = [str(x) for x in (d.get("quotes") or ([d["quote"]] if d.get("quote") else [])) if str(x).strip()]
+        stated, why = bool(d.get("stated")), str(d.get("why") or "")
+        bad = [x for x in quotes if _norm(x) not in _norm(text)]
+        quote = " … ".join(quotes)
         contra = bool(d.get("contradicted")) and not stated
-        if not ((stated or contra) and quote and _norm(quote) not in _norm(text)):
+        if not ((stated or contra) and quotes and bad):
             break
         # One retry: the quote must be copied exactly, or the fact isn't stated.
         msg = msg + [{"role": "assistant", "content": raw},
-                     {"role": "user", "content": "That quote does not appear verbatim in the TEXT. Copy the exact span "
+                     {"role": "user", "content": "A quote does not appear verbatim in the TEXT. Copy each exact span "
                                                  "from the TEXT, or answer stated=false."}]
-    if stated and quote and _norm(quote) not in _norm(text):
+    if stated and bad:
         return {"ok": False, "verdict": "missing", "quote": quote,
                 "rationale": f"Judge quoted text that is not in the {where}: {why}"}
-    if stated and not quote:
+    if stated and not quotes:
         return {"ok": False, "verdict": "missing", "quote": "", "rationale": f"Judge gave no supporting quote. {why}"}
     if stated:
         return {"ok": True, "verdict": "stated", "quote": quote, "rationale": why}
-    if contra and quote and _norm(quote) in _norm(text):
+    if contra and quotes and not bad:
         return {"ok": False, "verdict": "contradicted", "quote": quote, "rationale": why}
     return {"ok": False, "verdict": "missing", "quote": "", "rationale": why}
