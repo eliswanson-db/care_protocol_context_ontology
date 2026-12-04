@@ -40,6 +40,13 @@ def _sql_gold(q: dict) -> str | None:
     return None if g.startswith(("doc:", "data:")) else g
 
 
+def test_the_as_of_date_is_set():
+    # Every approach's agent is told the data's as-of date (ADR-0028). An empty data_through silently tells no one:
+    # it was dropped from this file on 2026-11-25 and only a hand check found it.
+    spec = yaml.safe_load((ROOT / "docs/benchmark/ls_questions.yaml").read_text())
+    assert str(spec.get("data_through")) == "2026-10-31"
+
+
 def test_questions_use_fixed_dates_only():
     for q in QS:
         assert not RELATIVE.search(q["question"]), (q["id"], RELATIVE.search(q["question"]).group(0))

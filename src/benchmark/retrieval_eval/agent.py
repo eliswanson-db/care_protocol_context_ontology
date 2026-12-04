@@ -85,19 +85,9 @@ class HarnessError(RuntimeError):
 DATA_THROUGH = os.environ.get("CARE_DATA_THROUGH", "")
 
 
-def _as_of_note() -> str:
-    """The as-of date, said next to the question (tested 2026-12-04: in the system prompt alone the agent still declined
-    q1 / lq1 in 4 of 6 tries for want of a date column to filter on; beside the question, 0 of 6). Same for every
-    approach."""
-    return (f"\n\nDATA AS OF: the lakehouse holds data through {DATA_THROUGH}. Every table and view already stops at "
-            f"that date, so the question's 'through {DATA_THROUGH}' is already applied; no date filter is needed for it."
-            if DATA_THROUGH else "")
-
-
 def _as_of() -> str:
     return (f" The lakehouse holds data through {DATA_THROUGH}: nothing is loaded after that date, so a question's "
-            f"'through {DATA_THROUGH}' needs no filter on dates beyond what the data already holds. A table or view "
-            f"with no date column is therefore already as of {DATA_THROUGH}; that is not a reason to decline."
+            f"'through {DATA_THROUGH}' needs no filter on dates beyond what the data already holds."
             if DATA_THROUGH else "")
 
 
@@ -119,7 +109,7 @@ def write_sql(question: str, context_docs: list[dict]) -> tuple[str | None, str]
     ctx = "\n\n".join(f"[{i + 1}] {d.get('page_content', '')}".strip() for i, d in enumerate(context_docs)) \
         or "(no context was retrieved)"
     msg = [{"role": "system", "content": _SQL_SYSTEM + _as_of()},
-           {"role": "user", "content": f"QUESTION:\n{question}{_as_of_note()}\n\nCONTEXT:\n{ctx}"}]
+           {"role": "user", "content": f"QUESTION:\n{question}\n\nCONTEXT:\n{ctx}"}]
     # Reasoning tokens count against max_tokens on these endpoints, so the budget must be generous; a "length"
     # finish means the SQL was cut off -- a harness failure, never a retrieval verdict.
     resp = _client().chat.completions.create(model=AGENT_MODEL, messages=msg, max_tokens=16000)

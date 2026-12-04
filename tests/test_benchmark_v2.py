@@ -35,6 +35,13 @@ def _gold_ids(q: dict) -> list[str]:
     return [i for i in ids if not i.startswith("doc:")]
 
 
+def test_the_as_of_date_is_set():
+    # Every approach's agent is told the data's as-of date (ADR-0028). An empty data_through silently tells no one:
+    # it was dropped from this file on 2026-11-25 and only a hand check found it.
+    spec = yaml.safe_load((ROOT / "docs/benchmark/questions_v2.yaml").read_text())
+    assert str(spec.get("data_through")) == "2026-10-30"
+
+
 def test_questions_use_fixed_dates_only():
     for q in QS:
         assert not RELATIVE.search(q["question"]), (q["id"], RELATIVE.search(q["question"]).group(0))

@@ -13,6 +13,9 @@
 # tests/test_ls_benchmark.py checks: the cutoff named and no relative dates, every gold id exists and is holdout,
 # every fact id exists, the holdouts never reach a Genie space, and the document golds say what they claim.
 
+# The data's as-of date: nothing is loaded after it. Every approach's agent is told it (ADR-0028).
+data_through: "2026-10-31"
+
 # Hand check (2026-11-25, protocol v3 final: 3 runs per cell). Every cell's three runs were audited
 # (scripts/benchmark_audit.py) and its outcomes read; cells with a specific finding say what the check found;
 # the rest quote the harness's explanation. Where the check disagrees with the judge, hand_overrides wins.
