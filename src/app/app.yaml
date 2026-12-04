@@ -24,11 +24,13 @@ env:
   # Pin the Ontobricks graph version (published to eswanson_demo.ontobricks). Without a pin the app follows the
   # newest triplestore_clinicaldomain_v<N> within 5 minutes of a republish -- unverified. Move the pin only after a
   # new version passes scripts/check_graph_version.py.
+  # v9 (2026-12-03, R2RML rev 11): + ProtocolStep / ProtocolEpisode (Protocol Step 3, the 90-day A1c recheck).
+  # Gate 12/12 required, 9/9 optional; baseline re-saved from v9.
   # v8 (2026-11-25, R2RML rev 10, protocol v3 parity): dated ConditionRecord / MedicationOrder, Observation dates,
   # Clinic, lab value sets. Gate: no predicate lost or shrunk; 3 new node types. The committed baseline
   # (docs/ontology/graph_baseline_clinicaldomain.json). Class-named IRIs, so versions before v6 don't work with this code.
   - name: CARE_ONTOBRICKS_TABLE
-    value: "triplestore_clinicaldomain_v8"
+    value: "triplestore_clinicaldomain_v9"
   # Life-sciences graph (ClinicalStudyLab), used by the life-sciences traces.
   - name: CARE_LS_ONTOBRICKS_TABLE
     value: "triplestore_clinicalstudylab_v6"

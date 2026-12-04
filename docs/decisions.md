@@ -45,6 +45,16 @@ Decision (Eli):
   - every run keeps its evidence, and the hand check covers all runs;
   - `scripts/benchmark_audit.py` flags runs whose result contains the expected values but was judged a miss, runs that
     disagree, and every contradiction.
+  - judges see the whole context and, for the query, the whole context with it (until 2026-12-02 they saw the first
+    24,000 characters, which hid late facts, mostly the graph's).
+- **Retrieval updates (2026-12-03):** closure table cards and metric-view context list each string column's or
+  dimension's values; RAG indexes each chunk with its document title and section, ranks keywords with BM25, returns
+  20 passages, and a patient question also searches the documents about no one patient.
+- **Known caveat, not fixed:** the benchmark runs its gold queries and the agents' SQL as the same user, in the
+  workspace whose query history Genie Ontology mines. Genie's q6 snippets mirror the q6 gold query's logic, so the
+  Genie columns may have seen answer-key SQL. Unconfirmed: whether Genie mines all query history on these tables or
+  each user's own (which decides whether running the benchmark as a separate identity would help). The results pages
+  state this.
 
 ## ADR-0027 — Genie-space knowledge stores are repo-managed context, held to the same parity as everything else
 **Date:** 2026-11-19 · **Status:** accepted · **Extends:** ADR-0025, ADR-0026

@@ -112,7 +112,7 @@ facts:
     closure: {table: protocol_edges, where: "subject = 'PROTO_STEP3' AND predicate = 'rechecks' AND value = '90'"}
     rag: {file: docs/care_protocol/corpus/glycemic_targets_and_deprescribing.md, has: ["every 3 months"]}
     genie_ontology: {file: docs/ontology/pages/protocol-step-3.md, has: ["within 90 days"]}
-    graph: {gap: "mapped in R2RML rev 11 (ProtocolStep rechecks LoincPart, triggeredBy Threshold); a pointer once clinicaldomain v9 is published"}
+    graph: {s: ProtocolStep/PROTO_STEP3, p: recheckWithinDays}
 
   - id: F12
     fact: "KED's denominator is diabetes patients aged 18-85; compliant needs an eGFR AND a uACR test in the measurement year."
