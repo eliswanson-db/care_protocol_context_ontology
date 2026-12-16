@@ -16,12 +16,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src_dir", required=True, help="Workspace dir holding the *.md Page sources.")
     ap.add_argument("--volume_dir", required=True, help="Target Volume dir, e.g. /Volumes/<cat>/care_protocol/ontology_pages")
+    ap.add_argument("--pattern", default="*.md", help="Glob of files to stage (default *.md; *.owl for the OWL demo).")
     args = ap.parse_args()
 
     os.makedirs(args.volume_dir, exist_ok=True)
-    files = sorted(glob.glob(os.path.join(args.src_dir, "*.md")))
+    files = sorted(glob.glob(os.path.join(args.src_dir, args.pattern)))
     if not files:
-        raise SystemExit(f"No *.md Page sources found in {args.src_dir}")
+        raise SystemExit(f"No {args.pattern} files found in {args.src_dir}")
 
     for path in files:
         dest = os.path.join(args.volume_dir, os.path.basename(path))

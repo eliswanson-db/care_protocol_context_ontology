@@ -373,3 +373,14 @@ Genie One mines inferred snippets from saved queries, dashboards, query history 
   with the same titles are removed or unpublished (titles are unique among published Pages in a domain). Then re-run
   the sync. The sync logs a WARNING for each and still succeeds; readiness shows them as `manual_action_required`.
 - Genie Code bulk import (`PAGES_IMPORT_PROMPT.md`) is a fallback only.
+
+## OWL/SKOS semantic layer (2026-12-15)
+- 🤖 `databricks bundle run ls_owl -t ect --profile ECT`: publishes the OWL as 18 Pages (code, published), builds
+  `ontology_triple` + `ontology_closure` (fails if they disagree with `mondo_closure` / `class_root`), validates
+  (SHACL, annotations, Pages round trip, Genie Code candidates) and writes DRAFT table wikis.
+  Details: `docs/life_sciences/OWL_SEMANTIC_LAYER.md`.
+- ⚙ Optional live segment: the Genie Code task is UI-only (no Jobs API / bundle / SDK support), so the
+  document → candidate SKOS job is set up by hand from `docs/life_sciences/GENIE_CODE_DOC_TO_SKOS_JOB.md`. Rerun
+  `ls_owl` to score it. Check its tool calls for leakage (it must not read `class_root`).
+- ⚙ The 18 OWL Pages are published (2026-12-16, Eli's call), so they are Genie One context for everyone in Clinical
+  Domain, including A1 benchmark runs. The 11 table wikis stay DRAFT until `ls_owl_wikis.py --publish`.

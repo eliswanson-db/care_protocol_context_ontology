@@ -506,8 +506,53 @@ def _ls_standards() -> Store:
     return st
 
 
+# ================================================================================ OWL-derived column synonyms
+OWL_CORE = ROOT / "src/ontology/life_sciences/genie_code_pages/clinical_study_core.owl"
+
+
+def owl_column_synonyms() -> dict[str, dict[str, list[str]]]:
+    """fq table -> column -> synonyms from the Clinical Study Core OWL (docs/life_sciences/OWL_SEMANTIC_LAYER.md).
+
+    A class names its column with csl:implementedBy + csl:keyColumn; its rdfs:label and skos:altLabels become that
+    column's synonyms. Only when the column IS the concept: a class picked out by a filter on another column
+    (Inclusion criterion = criterion_type 'inclusion') does not rename the key column. Parsed with ElementTree so
+    this module needs no RDF library."""
+    import xml.etree.ElementTree as ET
+
+    ns = {"owl": "http://www.w3.org/2002/07/owl#", "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+          "skos": "http://www.w3.org/2004/02/skos/core#", "csl": "https://clinical-study-lab.example/core#"}
+    out: dict[str, dict[str, list[str]]] = {}
+    for c in ET.parse(OWL_CORE).getroot().findall("owl:Class", ns):
+        tbl, col = c.findtext("csl:implementedBy", None, ns), c.findtext("csl:keyColumn", None, ns)
+        where = c.findtext("csl:selectWhere", "", ns)
+        if not tbl or not col or (where and not re.search(rf"\b{re.escape(col)}\b", where)):
+            continue
+        names = [c.findtext("rdfs:label", "", ns)] + [a.text or "" for a in c.findall("skos:altLabel", ns)]
+        syn = out.setdefault(f"{C}.{tbl}", {}).setdefault(col, [])
+        for n in names:
+            if n and n.casefold() != col.casefold() and n.casefold() not in {x.casefold() for x in syn}:
+                syn.append(n)
+    return out
+
+
+def _with_owl_synonyms(st: Store) -> Store:
+    """Add OWL synonyms to the column configs of tables in this space (never removes or reorders existing ones)."""
+    import json
+
+    tables = {t["identifier"] for t in json.loads((ROOT / st.file).read_text())["data_sources"].get("tables", [])}
+    for t, cols in owl_column_synonyms().items():
+        if t not in tables:
+            continue
+        for col, syn in cols.items():
+            cfg = st.columns.setdefault(t, {}).setdefault(col, {})
+            have = cfg.setdefault("synonyms", [])
+            have += [x for x in syn if x.casefold() not in {h.casefold() for h in have}]
+    return st
+
+
 def stores() -> dict[str, Store]:
     return {"care_protocol": _hedis_quality(), "protocol_adherence": _hedis_protocol(),
             "lab_measures": _hedis_labs(), "terminology": _hedis_terms(),
-            "ls_study_analytics": _ls_analytics(), "ls_protocol_evidence": _ls_protocol(),
-            "ls_standards_semantics": _ls_standards()}
+            "ls_study_analytics": _with_owl_synonyms(_ls_analytics()),
+            "ls_protocol_evidence": _with_owl_synonyms(_ls_protocol()),
+            "ls_standards_semantics": _with_owl_synonyms(_ls_standards())}

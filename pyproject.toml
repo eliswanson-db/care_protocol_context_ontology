@@ -16,6 +16,8 @@ dev = ["pytest", "ruff"]
 lakebase = ["psycopg[binary]>=3.1"]
 # Retrieval-science eval harness (src/benchmark/retrieval_eval): FMAPI agent client + MLflow GenAI judges.
 eval = ["openai", "httpx", "pyyaml", "psycopg[binary]>=3.1"]
+# OWL/SKOS triples, closure and SHACL validation (src/ontology/life_sciences/genie_code_pages).
+rdf = ["rdflib>=7", "pyshacl>=0.40", "pyparsing>=3.1"]
 
 [tool.ruff]
 line-length = 110

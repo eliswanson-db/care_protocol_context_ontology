@@ -41,6 +41,7 @@ DEMOS = {
         "state_table": "clinical_study.pages_sync_state",
     },
 }
+OWL_MARKER = "Source: clinical_study_core.owl · "  # Pages written by scripts/ls_owl_pages.py
 FOOTER_RE = re.compile(
     r"\n\n---\n\*Managed by scripts/sync_pages\.py · source `([^`]+)` · content `([0-9a-f]{12})`\*\s*$"
 )
@@ -272,6 +273,8 @@ def main() -> int:
     for name, p in sorted(full.items(), key=lambda kv: kv[1]["display_name"]):
         if name in managed_names or FOOTER_RE.search(p.get("body") or ""):
             continue  # managed by this or another demo's sync
+        if OWL_MARKER in (p.get("body") or ""):
+            continue  # managed by scripts/ls_owl_pages.py (OWL semantic layer)
         t = p["display_name"]
         if t in managed_titles:
             kind, of = "duplicate_title", t

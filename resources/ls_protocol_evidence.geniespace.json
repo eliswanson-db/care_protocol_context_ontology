@@ -107,7 +107,16 @@
     ]
    },
    {
-    "identifier": "eli_test_classic_catalog.clinical_study_standards.analysis_population"
+    "identifier": "eli_test_classic_catalog.clinical_study_standards.analysis_population",
+    "column_configs": [
+     {
+      "column_name": "population_id",
+      "synonyms": [
+       "Analysis population",
+       "analysis set"
+      ]
+     }
+    ]
    },
    {
     "identifier": "eli_test_classic_catalog.clinical_study_standards.eligibility_criterion",
@@ -117,7 +126,9 @@
       "enable_format_assistance": true,
       "enable_entity_matching": true,
       "synonyms": [
-       "criterion"
+       "criterion",
+       "Eligibility criterion",
+       "entry criterion"
       ]
      },
      {
@@ -149,7 +160,10 @@
       "enable_format_assistance": true,
       "enable_entity_matching": true,
       "synonyms": [
-       "rule version"
+       "rule version",
+       "Endpoint rule version",
+       "derivation rule",
+       "endpoint algorithm"
       ]
      },
      {
@@ -171,11 +185,29 @@
     ]
    },
    {
-    "identifier": "eli_test_classic_catalog.clinical_study_standards.study"
+    "identifier": "eli_test_classic_catalog.clinical_study_standards.study",
+    "column_configs": [
+     {
+      "column_name": "study_id",
+      "synonyms": [
+       "Study",
+       "clinical study",
+       "trial",
+       "STUDYID"
+      ]
+     }
+    ]
    },
    {
     "identifier": "eli_test_classic_catalog.clinical_study_standards.study_version",
     "column_configs": [
+     {
+      "column_name": "amendment",
+      "synonyms": [
+       "Protocol amendment",
+       "amended protocol"
+      ]
+     },
      {
       "column_name": "protocol_version",
       "enable_format_assistance": true,
@@ -190,6 +222,14 @@
       "enable_entity_matching": true,
       "synonyms": [
        "study"
+      ]
+     },
+     {
+      "column_name": "study_version_id",
+      "synonyms": [
+       "Protocol version",
+       "study version",
+       "protocol"
       ]
      }
     ]

@@ -111,7 +111,17 @@
     ]
    },
    {
-    "identifier": "eli_test_classic_catalog.clinical_study_standards.concept_class"
+    "identifier": "eli_test_classic_catalog.clinical_study_standards.concept_class",
+    "column_configs": [
+     {
+      "column_name": "class_id",
+      "synonyms": [
+       "Versioned concept class",
+       "condition class",
+       "value set"
+      ]
+     }
+    ]
    },
    {
     "identifier": "eli_test_classic_catalog.clinical_study_standards.kb_concept",

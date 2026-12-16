@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Clinical Study Core ontology (OWL 2, RDF/XML).
+
+  A small, hand-written study-design vocabulary for the Clinical Study Context & Evidence Lab (CSL-A / CSL-B).
+  Purpose: the source for the OWL semantic layer demo
+  (docs/life_sciences/OWL_SEMANTIC_LAYER.md). It is deliberately small, unlike the Ontobricks TBox
+  (../clinical_study.owl.ttl), and is NOT used by Ontobricks or the benchmark.
+
+  Each owl:Class becomes one Page. rdfs:subClassOf and owl:ObjectProperty domain/range pairs become links between
+  Pages. Page links are untyped, so each Page body also states the relation by name.
+
+  Facts restate docs/life_sciences/pages/*.md and src/clinical_study/rules/registry.yaml. csl:implementedBy names
+  the real table (schema.table) in the demo catalog. Synthetic and educational: class names follow CDISC USDM
+  where one exists, but this is not CDISC content.
+-->
+<rdf:RDF xmlns="https://clinical-study-lab.example/core#"
+         xml:base="https://clinical-study-lab.example/core"
+         xmlns:owl="http://www.w3.org/2002/07/owl#"
+         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+         xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+         xmlns:skos="http://www.w3.org/2004/02/skos/core#"
+         xmlns:dcterms="http://purl.org/dc/terms/"
+         xmlns:csl="https://clinical-study-lab.example/core#">
+
+  <owl:Ontology rdf:about="https://clinical-study-lab.example/core">
+    <rdfs:label xml:lang="en">Clinical Study Core</rdfs:label>
+    <dcterms:title xml:lang="en">Clinical Study Core: study design, endpoint and eligibility vocabulary</dcterms:title>
+    <dcterms:description xml:lang="en">Core concepts for a synthetic obesity study program (CSL-A, CSL-B): protocol versions and amendments, the Week 24 body-weight endpoint and its rule versions, analysis populations, eligibility criteria and the concept and drug classes they reference. Synthetic, for demonstration only.</dcterms:description>
+    <dcterms:creator>Clinical Study Context &amp; Evidence Lab</dcterms:creator>
+    <dcterms:created rdf:datatype="http://www.w3.org/2001/XMLSchema#date">2026-12-15</dcterms:created>
+    <owl:versionIRI rdf:resource="https://clinical-study-lab.example/core/1.0.0"/>
+    <owl:versionInfo>1.0.0</owl:versionInfo>
+  </owl:Ontology>
+
+  <!-- Annotation properties -->
+
+  <owl:AnnotationProperty rdf:about="http://www.w3.org/2004/02/skos/core#definition"/>
+  <owl:AnnotationProperty rdf:about="http://www.w3.org/2004/02/skos/core#altLabel"/>
+  <owl:AnnotationProperty rdf:about="http://www.w3.org/2004/02/skos/core#example"/>
+  <owl:AnnotationProperty rdf:about="http://www.w3.org/2004/02/skos/core#scopeNote"/>
+  <owl:AnnotationProperty rdf:about="http://purl.org/dc/terms/source"/>
+  <owl:AnnotationProperty rdf:about="https://clinical-study-lab.example/core#implementedBy">
+    <rdfs:label xml:lang="en">implemented by</rdfs:label>
+    <rdfs:comment xml:lang="en">Unity Catalog table (schema.table) that holds instances of the class.</rdfs:comment>
+  </owl:AnnotationProperty>
+  <owl:AnnotationProperty rdf:about="https://clinical-study-lab.example/core#keyColumn">
+    <rdfs:label xml:lang="en">key column</rdfs:label>
+    <rdfs:comment xml:lang="en">Column of the csl:implementedBy table that carries the concept; its synonyms come from skos:altLabel.</rdfs:comment>
+  </owl:AnnotationProperty>
+  <owl:AnnotationProperty rdf:about="https://clinical-study-lab.example/core#selectWhere">
+    <rdfs:label xml:lang="en">select where</rdfs:label>
+    <rdfs:comment xml:lang="en">SQL predicate over the csl:implementedBy table that selects the rows of this class (subclasses share a table).</rdfs:comment>
+  </owl:AnnotationProperty>
+  <owl:AnnotationProperty rdf:about="https://clinical-study-lab.example/core#joinOn">
+    <rdfs:label xml:lang="en">join on</rdfs:label>
+    <rdfs:comment xml:lang="en">SQL join condition (schema.table.column) between the tables of the property's domain and range.</rdfs:comment>
+  </owl:AnnotationProperty>
+  <owl:AnnotationProperty rdf:about="https://clinical-study-lab.example/core#usdmAlignment">
+    <rdfs:label xml:lang="en">USDM alignment</rdfs:label>
+    <rdfs:comment xml:lang="en">Name of the CDISC USDM class this class is aligned with, by name only.</rdfs:comment>
+  </owl:AnnotationProperty>
+
+  <!-- Classes: study design -->
+
+  <owl:Class rdf:about="#Study">
+    <rdfs:label xml:lang="en">Study</rdfs:label>
+    <skos:altLabel xml:lang="en">clinical study</skos:altLabel>
+    <skos:altLabel xml:lang="en">trial</skos:altLabel>
+    <skos:altLabel xml:lang="en">STUDYID</skos:altLabel>
+    <skos:definition xml:lang="en">A synthetic interventional study in the program. CSL-A (72 weeks, adults with obesity or overweight with a weight-related comorbidity) and CSL-B (52 weeks, adults with type 2 diabetes and overweight or obesity) are randomized, placebo-controlled Phase 3 studies of once-weekly CSL-101. Both use percent change in body weight from baseline to Week 24 as the primary endpoint.</skos:definition>
+    <skos:example xml:lang="en">CSL-A (amended once); CSL-B (no amendment).</skos:example>
+    <csl:usdmAlignment>Study</csl:usdmAlignment>
+    <csl:implementedBy>clinical_study_standards.study</csl:implementedBy>
+    <csl:keyColumn>study_id</csl:keyColumn>
+  </owl:Class>
+
+  <owl:Class rdf:about="#ProtocolVersion">
+    <rdfs:label xml:lang="en">Protocol version</rdfs:label>
+    <skos:altLabel xml:lang="en">study version</skos:altLabel>
+    <skos:altLabel xml:lang="en">protocol</skos:altLabel>
+    <skos:definition xml:lang="en">One approved version of a study protocol, paired with a statistical analysis plan (SAP) version and an effective date. Every executable endpoint and eligibility rule belongs to exactly one protocol version.</skos:definition>
+    <skos:example xml:lang="en">CSL-A protocol 1.0 / SAP 1.0, effective 2025-01-15.</skos:example>
+    <csl:usdmAlignment>StudyVersion</csl:usdmAlignment>
+    <csl:implementedBy>clinical_study_standards.study_version</csl:implementedBy>
+    <csl:keyColumn>study_version_id</csl:keyColumn>
+  </owl:Class>
+
+  <owl:Class rdf:about="#ProtocolAmendment">
+    <rdfs:subClassOf rdf:resource="#ProtocolVersion"/>
+    <rdfs:label xml:lang="en">Protocol amendment</rdfs:label>
+    <skos:altLabel xml:lang="en">amended protocol</skos:altLabel>
+    <skos:altLabel xml:lang="en">amendment</skos:altLabel>
+    <skos:definition xml:lang="en">A protocol version that replaces an earlier version of the same study from its effective date. Changes to eligibility apply only to participants screened on or after the effective date; changes to the analysis apply to every participant.</skos:definition>
+    <skos:example xml:lang="en">CSL-A Amendment 1 (protocol 2.0, effective 2025-10-27): Week 24 window widened from ±7 to ±14 days; obstructive sleep apnea added to the weight-related comorbidity class.</skos:example>
+    <csl:usdmAlignment>StudyAmendment</csl:usdmAlignment>
+    <csl:implementedBy>clinical_study_standards.study_version</csl:implementedBy>
+    <csl:keyColumn>amendment</csl:keyColumn>
+    <csl:selectWhere>amendment IS NOT NULL</csl:selectWhere>
+  </owl:Class>
+
+  <owl:Class rdf:about="#Site">
+    <rdfs:label xml:lang="en">Study site</rdfs:label>
+    <skos:altLabel xml:lang="en">site</skos:altLabel>
+    <skos:altLabel xml:lang="en">SITEID</skos:altLabel>
+    <skos:definition xml:lang="en">An investigational site that screens and follows participants. Site is recorded on the demographics record.</skos:definition>
+    <csl:usdmAlignment>StudySite</csl:usdmAlignment>
+    <csl:implementedBy>clinical_study.silver_dm</csl:implementedBy>
+    <csl:keyColumn>SITEID</csl:keyColumn>
+  </owl:Class>
+
+  <!-- Classes: endpoint -->
+
+  <owl:Class rdf:about="#Endpoint">
+    <rdfs:label xml:lang="en">Endpoint</rdfs:label>
+    <skos:altLabel xml:lang="en">outcome measure</skos:altLabel>
+    <skos:definition xml:lang="en">What a study measures to answer an objective: the variable, the population it is analyzed in, and the time point.</skos:definition>
+    <csl:usdmAlignment>Endpoint</csl:usdmAlignment>
+  </owl:Class>
+
+  <owl:Class rdf:about="#PrimaryEndpoint">
+    <rdfs:subClassOf rdf:resource="#Endpoint"/>
+    <rdfs:label xml:lang="en">Primary endpoint (Week 24 body weight)</rdfs:label>
+    <skos:altLabel xml:lang="en">percent change in body weight</skos:altLabel>
+    <skos:altLabel xml:lang="en">Week 24 weight change</skos:altLabel>
+    <skos:altLabel xml:lang="en">PCHG</skos:altLabel>
+    <skos:definition xml:lang="en">Percent change in body weight from baseline to Week 24 = 100 × (follow-up kg − baseline kg) / baseline kg. Negative means weight loss. Analyzed in the full analysis set. A participant without a valid baseline or a qualifying follow-up has no derived value; there is no imputation.</skos:definition>
+    <skos:scopeNote xml:lang="en">Always state the endpoint rule version with any number.</skos:scopeNote>
+    <csl:implementedBy>clinical_study.gold_endpoint_result</csl:implementedBy>
+    <csl:keyColumn>PCHG</csl:keyColumn>
+  </owl:Class>
+
+  <owl:Class rdf:about="#EndpointRuleVersion">
+    <rdfs:label xml:lang="en">Endpoint rule version</rdfs:label>
+    <skos:altLabel xml:lang="en">derivation rule</skos:altLabel>
+    <skos:altLabel xml:lang="en">endpoint algorithm</skos:altLabel>
+    <skos:definition xml:lang="en">One approved, executable version of an endpoint's derivation: baseline method and window, target day, analysis window and tie-breaker. A new protocol or SAP version that changes the derivation creates a new rule version; the old one is kept so results can be compared.</skos:definition>
+    <skos:example xml:lang="en">EP-A-WT24.R1 (±7 d window), EP-A-WT24.R2 (±14 d), EP-B-WT24.R1 (mean baseline, target day 167, ±10 d).</skos:example>
+    <dcterms:source>CSL-A SAP v1.0 and v2.0 §9.4.1; CSL-B SAP v1.0 §8.3</dcterms:source>
+    <csl:implementedBy>clinical_study_standards.rule_version</csl:implementedBy>
+    <csl:keyColumn>endpoint_version</csl:keyColumn>
+  </owl:Class>
+
+  <owl:Class rdf:about="#BodyWeightObservation">
+    <rdfs:label xml:lang="en">Body weight observation</rdfs:label>
+    <skos:altLabel xml:lang="en">weight measurement</skos:altLabel>
+    <skos:altLabel xml:lang="en">VS WEIGHT</skos:altLabel>
+    <skos:definition xml:lang="en">An SDTM-shaped vital signs record with VSTESTCD = WEIGHT, normalized to kilograms. Endpoint rules select one baseline and one Week 24 follow-up observation per participant.</skos:definition>
+    <csl:usdmAlignment>BiomedicalConcept (body weight)</csl:usdmAlignment>
+    <csl:implementedBy>clinical_study.silver_vs</csl:implementedBy>
+    <csl:keyColumn>VSSTRESN</csl:keyColumn>
+    <csl:selectWhere>VSTESTCD = 'WEIGHT'</csl:selectWhere>
+  </owl:Class>
+
+  <!-- Classes: populations and participants -->
+
+  <owl:Class rdf:about="#AnalysisPopulation">
+    <rdfs:label xml:lang="en">Analysis population</rdfs:label>
+    <skos:altLabel xml:lang="en">analysis set</skos:altLabel>
+    <skos:definition xml:lang="en">The set of participants an analysis is run on, defined in the SAP.</skos:definition>
+    <csl:usdmAlignment>AnalysisPopulation</csl:usdmAlignment>
+    <csl:implementedBy>clinical_study_standards.analysis_population</csl:implementedBy>
+    <csl:keyColumn>population_id</csl:keyColumn>
+  </owl:Class>
+
+  <owl:Class rdf:about="#FullAnalysisSet">
+    <rdfs:subClassOf rdf:resource="#AnalysisPopulation"/>
+    <rdfs:label xml:lang="en">Full analysis set (FAS)</rdfs:label>
+    <skos:altLabel xml:lang="en">FAS</skos:altLabel>
+    <skos:altLabel xml:lang="en">FASFL</skos:altLabel>
+    <skos:definition xml:lang="en">All randomized participants who received at least one dose of study treatment. The primary endpoint is analyzed in the FAS. A major protocol deviation does not remove a participant from the FAS.</skos:definition>
+    <csl:implementedBy>clinical_study.gold_participant_population</csl:implementedBy>
+    <csl:keyColumn>FASFL</csl:keyColumn>
+    <csl:selectWhere>FASFL = 'Y'</csl:selectWhere>
+  </owl:Class>
+
+  <owl:Class rdf:about="#PerProtocolSet">
+    <rdfs:subClassOf rdf:resource="#AnalysisPopulation"/>
+    <rdfs:label xml:lang="en">Per-protocol set (PPS)</rdfs:label>
+    <skos:altLabel xml:lang="en">PPS</skos:altLabel>
+    <skos:altLabel xml:lang="en">PPSFL</skos:altLabel>
+    <skos:definition xml:lang="en">FAS participants with no major protocol deviation (an eligibility violation at the applicable protocol version, or a prohibited medication on treatment). Used for sensitivity analyses.</skos:definition>
+    <csl:implementedBy>clinical_study.gold_participant_population</csl:implementedBy>
+    <csl:keyColumn>PPSFL</csl:keyColumn>
+    <csl:selectWhere>PPSFL = 'Y'</csl:selectWhere>
+  </owl:Class>
+
+  <owl:Class rdf:about="#Participant">
+    <rdfs:label xml:lang="en">Study participant</rdfs:label>
+    <skos:altLabel xml:lang="en">subject</skos:altLabel>
+    <skos:altLabel xml:lang="en">USUBJID</skos:altLabel>
+    <skos:definition xml:lang="en">A person screened for a study, whether randomized or a screen failure. Identified by USUBJID.</skos:definition>
+    <csl:usdmAlignment>StudySubject</csl:usdmAlignment>
+    <csl:implementedBy>clinical_study.silver_dm</csl:implementedBy>
+    <csl:keyColumn>USUBJID</csl:keyColumn>
+  </owl:Class>
+
+  <owl:Class rdf:about="#ProtocolDeviation">
+    <rdfs:label xml:lang="en">Major protocol deviation</rdfs:label>
+    <skos:altLabel xml:lang="en">protocol deviation</skos:altLabel>
+    <skos:definition xml:lang="en">A departure from the protocol that can affect the primary endpoint, such as an eligibility violation at the applicable protocol version or starting a prohibited medication during treatment. The participant stays in the FAS and leaves the PPS.</skos:definition>
+    <csl:implementedBy>clinical_study.gold_participant_population</csl:implementedBy>
+    <csl:keyColumn>deviations</csl:keyColumn>
+    <csl:selectWhere>exists(deviations, d -&gt; d.severity = 'MAJOR')</csl:selectWhere>
+  </owl:Class>
+
+  <!-- Classes: eligibility -->
+
+  <owl:Class rdf:about="#EligibilityCriterion">
+    <rdfs:label xml:lang="en">Eligibility criterion</rdfs:label>
+    <skos:altLabel xml:lang="en">entry criterion</skos:altLabel>
+    <skos:definition xml:lang="en">One inclusion or exclusion rule of a protocol version, evaluated once at screening. Criteria that name a disease or drug class reference a versioned class, never a flat list of codes.</skos:definition>
+    <csl:usdmAlignment>EligibilityCriterion</csl:usdmAlignment>
+    <csl:implementedBy>clinical_study_standards.eligibility_criterion</csl:implementedBy>
+    <csl:keyColumn>criterion_id</csl:keyColumn>
+  </owl:Class>
+
+  <owl:Class rdf:about="#InclusionCriterion">
+    <rdfs:subClassOf rdf:resource="#EligibilityCriterion"/>
+    <rdfs:label xml:lang="en">Inclusion criterion</rdfs:label>
+    <skos:definition xml:lang="en">A condition a participant must meet to enroll.</skos:definition>
+    <skos:example xml:lang="en">BMI ≥ 30, or BMI ≥ 27 and &lt; 30 with at least one weight-related comorbidity.</skos:example>
+    <csl:implementedBy>clinical_study_standards.eligibility_criterion</csl:implementedBy>
+    <csl:keyColumn>criterion_id</csl:keyColumn>
+    <csl:selectWhere>criterion_type = 'inclusion'</csl:selectWhere>
+  </owl:Class>
+
+  <owl:Class rdf:about="#ExclusionCriterion">
+    <rdfs:subClassOf rdf:resource="#EligibilityCriterion"/>
+    <rdfs:label xml:lang="en">Exclusion criterion</rdfs:label>
+    <skos:definition xml:lang="en">A condition that prevents enrollment when met, such as an exclusionary medical history or a prohibited medication within 90 days before screening.</skos:definition>
+    <csl:implementedBy>clinical_study_standards.eligibility_criterion</csl:implementedBy>
+    <csl:keyColumn>criterion_id</csl:keyColumn>
+    <csl:selectWhere>criterion_type = 'exclusion'</csl:selectWhere>
+  </owl:Class>
+
+  <owl:Class rdf:about="#ConceptClass">
+    <rdfs:label xml:lang="en">Versioned concept class</rdfs:label>
+    <skos:altLabel xml:lang="en">condition class</skos:altLabel>
+    <skos:altLabel xml:lang="en">value set</skos:altLabel>
+    <skos:definition xml:lang="en">A versioned set of disease concepts defined by MONDO roots and carve-outs. Membership is each root and everything under it by is_a at any depth, minus anything under a carve-out (exclusion wins).</skos:definition>
+    <skos:example xml:lang="en">WRC-V1 and WRC-V2 (weight-related comorbidity); EXCL-MH-V1 (exclusionary history).</skos:example>
+    <csl:implementedBy>clinical_study_standards.concept_class</csl:implementedBy>
+    <csl:keyColumn>class_id</csl:keyColumn>
+  </owl:Class>
+
+  <owl:Class rdf:about="#DrugClass">
+    <rdfs:label xml:lang="en">Drug class (MED-RT)</rdfs:label>
+    <skos:altLabel xml:lang="en">pharmacologic class</skos:altLabel>
+    <skos:altLabel xml:lang="en">EPC</skos:altLabel>
+    <skos:definition xml:lang="en">A MED-RT class (established pharmacologic class, mechanism of action or physiologic effect). Protocols name drug classes, not products; a drug is in scope if it is a member of the class.</skos:definition>
+    <skos:example xml:lang="en">GLP-1 Receptor Agonist [EPC] (N0000178480); Appetite Suppression [PE].</skos:example>
+    <dcterms:source>MED-RT</dcterms:source>
+    <csl:implementedBy>clinical_study_standards.kb_concept</csl:implementedBy>
+    <csl:keyColumn>concept_id</csl:keyColumn>
+    <csl:selectWhere>scheme = 'MEDRT'</csl:selectWhere>
+  </owl:Class>
+
+  <!-- Object properties: the connections between Pages -->
+
+  <owl:ObjectProperty rdf:about="#hasProtocolVersion">
+    <rdfs:label xml:lang="en">has protocol version</rdfs:label>
+    <rdfs:domain rdf:resource="#Study"/>
+    <rdfs:range rdf:resource="#ProtocolVersion"/>
+    <csl:joinOn>clinical_study_standards.study.study_id = clinical_study_standards.study_version.study_id</csl:joinOn>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#amends">
+    <rdfs:label xml:lang="en">amends</rdfs:label>
+    <rdfs:comment xml:lang="en">The earlier protocol version this amendment replaces.</rdfs:comment>
+    <rdfs:domain rdf:resource="#ProtocolAmendment"/>
+    <rdfs:range rdf:resource="#ProtocolVersion"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#hasEndpoint">
+    <rdfs:label xml:lang="en">has endpoint</rdfs:label>
+    <rdfs:domain rdf:resource="#ProtocolVersion"/>
+    <rdfs:range rdf:resource="#Endpoint"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#derivedBy">
+    <rdfs:label xml:lang="en">derived by</rdfs:label>
+    <rdfs:comment xml:lang="en">The rule versions that compute the endpoint. One per protocol version that changes the derivation.</rdfs:comment>
+    <rdfs:domain rdf:resource="#Endpoint"/>
+    <rdfs:range rdf:resource="#EndpointRuleVersion"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#effectiveUnder">
+    <rdfs:label xml:lang="en">effective under</rdfs:label>
+    <rdfs:domain rdf:resource="#EndpointRuleVersion"/>
+    <rdfs:range rdf:resource="#ProtocolVersion"/>
+    <csl:joinOn>clinical_study_standards.rule_version.study_id = clinical_study_standards.study_version.study_id AND clinical_study_standards.rule_version.protocol_version = clinical_study_standards.study_version.protocol_version</csl:joinOn>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#selectsObservation">
+    <rdfs:label xml:lang="en">selects observation</rdfs:label>
+    <rdfs:comment xml:lang="en">The rule picks one baseline and one Week 24 follow-up weight per participant.</rdfs:comment>
+    <rdfs:domain rdf:resource="#EndpointRuleVersion"/>
+    <rdfs:range rdf:resource="#BodyWeightObservation"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#analyzedIn">
+    <rdfs:label xml:lang="en">analyzed in</rdfs:label>
+    <rdfs:domain rdf:resource="#Endpoint"/>
+    <rdfs:range rdf:resource="#AnalysisPopulation"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#hasEligibilityCriterion">
+    <rdfs:label xml:lang="en">has eligibility criterion</rdfs:label>
+    <rdfs:domain rdf:resource="#ProtocolVersion"/>
+    <rdfs:range rdf:resource="#EligibilityCriterion"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#requiresMemberOf">
+    <rdfs:label xml:lang="en">requires member of</rdfs:label>
+    <rdfs:comment xml:lang="en">The participant must have a condition in this class (for example the BMI 27 to 30 band needs a WRC member).</rdfs:comment>
+    <rdfs:domain rdf:resource="#InclusionCriterion"/>
+    <rdfs:range rdf:resource="#ConceptClass"/>
+    <csl:joinOn>clinical_study_standards.eligibility_criterion.class_id = clinical_study_standards.concept_class.class_id</csl:joinOn>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#excludesMemberOf">
+    <rdfs:label xml:lang="en">excludes member of</rdfs:label>
+    <rdfs:domain rdf:resource="#ExclusionCriterion"/>
+    <rdfs:range rdf:resource="#ConceptClass"/>
+    <csl:joinOn>clinical_study_standards.eligibility_criterion.class_id = clinical_study_standards.concept_class.class_id</csl:joinOn>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#prohibitsDrugClass">
+    <rdfs:label xml:lang="en">prohibits drug class</rdfs:label>
+    <rdfs:comment xml:lang="en">Any drug that is a member of the class, active within 90 days before screening, excludes.</rdfs:comment>
+    <rdfs:domain rdf:resource="#ExclusionCriterion"/>
+    <rdfs:range rdf:resource="#DrugClass"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#enrolledIn">
+    <rdfs:label xml:lang="en">enrolled in</rdfs:label>
+    <rdfs:domain rdf:resource="#Participant"/>
+    <rdfs:range rdf:resource="#Study"/>
+    <csl:joinOn>clinical_study.silver_dm.STUDYID = clinical_study_standards.study.study_id</csl:joinOn>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#screenedAt">
+    <rdfs:label xml:lang="en">screened at</rdfs:label>
+    <rdfs:domain rdf:resource="#Participant"/>
+    <rdfs:range rdf:resource="#Site"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#hasObservation">
+    <rdfs:label xml:lang="en">has observation</rdfs:label>
+    <rdfs:domain rdf:resource="#Participant"/>
+    <rdfs:range rdf:resource="#BodyWeightObservation"/>
+    <csl:joinOn>clinical_study.silver_dm.USUBJID = clinical_study.silver_vs.USUBJID</csl:joinOn>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#memberOfPopulation">
+    <rdfs:label xml:lang="en">member of population</rdfs:label>
+    <rdfs:domain rdf:resource="#Participant"/>
+    <rdfs:range rdf:resource="#AnalysisPopulation"/>
+    <csl:joinOn>clinical_study.silver_dm.USUBJID = clinical_study.gold_participant_population.USUBJID</csl:joinOn>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#hasDeviation">
+    <rdfs:label xml:lang="en">has deviation</rdfs:label>
+    <rdfs:domain rdf:resource="#Participant"/>
+    <rdfs:range rdf:resource="#ProtocolDeviation"/>
+    <csl:joinOn>clinical_study.silver_dm.USUBJID = clinical_study.gold_participant_population.USUBJID</csl:joinOn>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#removesFrom">
+    <rdfs:label xml:lang="en">removes from</rdfs:label>
+    <rdfs:comment xml:lang="en">A major deviation removes the participant from the PPS only.</rdfs:comment>
+    <rdfs:domain rdf:resource="#ProtocolDeviation"/>
+    <rdfs:range rdf:resource="#PerProtocolSet"/>
+  </owl:ObjectProperty>
+
+  <owl:ObjectProperty rdf:about="#triggeredByDrugClass">
+    <rdfs:label xml:lang="en">triggered by drug class</rdfs:label>
+    <rdfs:comment xml:lang="en">Starting a prohibited-class drug during treatment is a major deviation.</rdfs:comment>
+    <rdfs:domain rdf:resource="#ProtocolDeviation"/>
+    <rdfs:range rdf:resource="#DrugClass"/>
+  </owl:ObjectProperty>
+
+  <!-- Disjointness: the two criterion kinds never overlap -->
+  <rdf:Description rdf:about="#InclusionCriterion">
+    <owl:disjointWith rdf:resource="#ExclusionCriterion"/>
+  </rdf:Description>
+
+</rdf:RDF>

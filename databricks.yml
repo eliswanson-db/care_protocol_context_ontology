@@ -374,6 +374,58 @@ targets:
                 dependencies:
                   - pyyaml
 
+        # OWL semantic layer (docs/life_sciences/OWL_SEMANTIC_LAYER.md): publishes the OWL as DRAFT Pages (code), loads
+        # OWL + SKOS into the triples and closure tables, validates (SHACL, annotations, Pages round trip, and any
+        # Genie Code candidate SKOS in the volume; GENIE_CODE_DOC_TO_SKOS_JOB.md) and writes DRAFT table wikis.
+        ls_owl:
+          name: ls_owl_${bundle.target}
+          description: >-
+            OWL/SKOS semantic layer: OWL -> 18 published Pages (code); ontology_triple + ontology_closure (checked against
+            mondo_closure and class_root); SHACL + annotation + Pages round trip + agent candidate scoring; table wikis.
+          tasks:
+            - task_key: stage_owl
+              spark_python_task:
+                python_file: scripts/stage_pages.py
+                parameters: ["--src_dir", "${workspace.file_path}/src/ontology/life_sciences/genie_code_pages",
+                             "--volume_dir", "/Volumes/${var.catalog}/clinical_study/ontology_pages/owl",
+                             "--pattern", "*.owl"]
+              environment_key: ls
+            - task_key: triples
+              spark_python_task:
+                python_file: scripts/ls_owl_triples.py
+                parameters: ["--catalog", "${var.catalog}", "--src_dir", "${workspace.file_path}/src"]
+              environment_key: rdf
+            - task_key: owl_to_pages
+              spark_python_task:
+                python_file: scripts/ls_owl_pages.py
+                parameters: ["--catalog", "${var.catalog}", "--src_dir", "${workspace.file_path}/src", "--publish"]
+              environment_key: rdf
+            - task_key: validate
+              depends_on: [{task_key: triples}, {task_key: stage_owl}, {task_key: owl_to_pages}]
+              spark_python_task:
+                python_file: scripts/ls_owl_validate.py
+                parameters: ["--catalog", "${var.catalog}", "--src_dir", "${workspace.file_path}/src",
+                             "--export_dir", "/Volumes/${var.catalog}/clinical_study/ontology_pages/owl"]
+              environment_key: rdf
+            - task_key: wikis
+              depends_on: [{task_key: triples}]
+              spark_python_task:
+                python_file: scripts/ls_owl_wikis.py
+                parameters: ["--catalog", "${var.catalog}", "--src_dir", "${workspace.file_path}/src"]
+              environment_key: rdf
+          environments:
+            - environment_key: ls
+              spec:
+                client: "3"
+            - environment_key: rdf
+              spec:
+                client: "3"
+                dependencies:
+                  - rdflib>=7
+                  - pyshacl>=0.40
+                  - pyparsing>=3.1  # rdflib 7.6 needs pyparsing.DelimitedList; serverless ships an older one
+                  - pyyaml
+
         ls_refresh:
           name: ls_refresh_${bundle.target}
           description: Clinical Study lab refresh without regenerating data (pipeline -> gold oracle check).

@@ -1,0 +1,168 @@
+# SHACL shapes for the OWL -> Pages demo (docs/life_sciences/OWL_SEMANTIC_LAYER.md). Run by scripts/ls_owl_validate.py.
+#
+# Three groups, validated over the union of the graphs they need:
+#   1. OWL core      (clinical_study_core.owl): every class can become a Page; every relation can become a link.
+#   2. SKOS          (vocab + mappings, with core): SKOS integrity conditions and the concept-class rules.
+#   3. Pages export  (Pages exported back to SKOS, with core): the Pages still obey the OWL model.
+# SHACL checks rules. Whether every fact came back is a set comparison (semantic_rdf.diff_pages), not SHACL.
+
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix csl:     <https://clinical-study-lab.example/core#> .
+@prefix shp:     <https://clinical-study-lab.example/shapes#> .
+
+shp: a owl:Ontology ;
+    sh:declare [ sh:prefix "rdfs" ; sh:namespace "http://www.w3.org/2000/01/rdf-schema#"^^xsd:anyURI ] ,
+               [ sh:prefix "owl"  ; sh:namespace "http://www.w3.org/2002/07/owl#"^^xsd:anyURI ] ,
+               [ sh:prefix "skos" ; sh:namespace "http://www.w3.org/2004/02/skos/core#"^^xsd:anyURI ] ,
+               [ sh:prefix "prov" ; sh:namespace "http://www.w3.org/ns/prov#"^^xsd:anyURI ] ,
+               [ sh:prefix "csl"  ; sh:namespace "https://clinical-study-lab.example/core#"^^xsd:anyURI ] .
+
+# ============================================================================================ 1. OWL core
+
+shp:OwlClassShape a sh:NodeShape ;
+    sh:targetClass owl:Class ;
+    sh:property [
+        sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype rdf:langString ;
+        sh:message "A class needs exactly one label: it becomes the Page title." ] ;
+    sh:property [
+        sh:path skos:definition ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A class needs exactly one definition: it becomes the Page body." ] ;
+    sh:property [
+        sh:path rdfs:subClassOf ; sh:class owl:Class ;
+        sh:message "A parent class must be declared, or the 'Is a' link has no Page to point to." ] ;
+    sh:property [
+        sh:path csl:implementedBy ; sh:maxCount 1 ; sh:pattern "^[a-z_]+\\.[a-z_0-9]+$" ;
+        sh:message "implementedBy is one schema.table." ] ;
+    sh:property [ sh:path csl:keyColumn ; sh:maxCount 1 ; sh:pattern "^[A-Za-z_][A-Za-z_0-9]*$" ] ;
+    sh:property [ sh:path csl:selectWhere ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "keyColumn or selectWhere is set, but there is no implementedBy table for it to apply to." ;
+        sh:select """SELECT $this WHERE {
+            { $this csl:keyColumn ?x } UNION { $this csl:selectWhere ?x }
+            FILTER NOT EXISTS { $this csl:implementedBy ?t } }""" ] ;
+    sh:sparql [
+        sh:message "Two classes share the label {?label}: Page titles must be unique in a domain." ;
+        sh:select """SELECT $this ?label WHERE {
+            $this rdfs:label ?label . ?other a owl:Class ; rdfs:label ?l2 .
+            FILTER (?other != $this && LCASE(STR(?l2)) = LCASE(STR(?label))) }""" ] .
+
+shp:ObjectPropertyShape a sh:NodeShape ;
+    sh:targetClass owl:ObjectProperty ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:message "A relation needs one label: it is the text written next to the Page link." ] ;
+    sh:property [ sh:path rdfs:domain ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+                  sh:message "A relation needs exactly one named domain: the Page the link starts from." ] ;
+    sh:property [ sh:path rdfs:range ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+                  sh:message "A relation needs exactly one named range: the Page the link points to." ] ;
+    sh:property [ sh:path csl:joinOn ; sh:maxCount 1 ;
+                  sh:pattern "^[a-z_]+\\.[a-z_0-9]+\\.[A-Za-z_0-9]+ = [a-z_]+\\.[a-z_0-9]+\\.[A-Za-z_0-9]+( AND .+)?$" ] .
+
+shp:DomainRangeShape a sh:NodeShape ;
+    sh:targetObjectsOf rdfs:domain, rdfs:range ;
+    sh:or ( [ sh:class owl:Class ] [ sh:in ( skos:Concept ) ] ) ;
+    sh:message "A domain or range must be a declared class (or skos:Concept)." .
+
+# ============================================================================================ 2. SKOS
+
+shp:ConceptShape a sh:NodeShape ;
+    sh:targetClass skos:Concept ;
+    sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:uniqueLang true ;
+                  sh:message "SKOS S14: one preferred label per language." ] ;
+    sh:property [ sh:path skos:inScheme ; sh:minCount 1 ; sh:class skos:ConceptScheme ] ;
+    sh:property [ sh:path skos:notation ; sh:maxCount 1 ] ;
+    sh:property [ sh:path skos:broader ; sh:class skos:Concept ;
+                  sh:message "A broader concept must exist in the vocabulary." ] ;
+    sh:sparql [
+        sh:message "skos:broader crosses schemes ({?b}): hierarchy stays inside one vocabulary; use a mapping property between vocabularies." ;
+        sh:select """SELECT $this ?b WHERE {
+            $this skos:broader ?b .
+            FILTER NOT EXISTS { $this skos:inScheme ?s . ?b skos:inScheme ?s } }""" ] ;
+    sh:sparql [
+        sh:message "Cycle: {$this} is broader than itself." ;
+        sh:select """SELECT $this WHERE { $this skos:broader+ $this }""" ] ;
+    sh:sparql [
+        sh:message "SKOS S27: {$this} is both related to and broader/narrower than {?o}." ;
+        sh:select """SELECT $this ?o WHERE {
+            { $this skos:related ?o } UNION { ?o skos:related $this }
+            { $this skos:broader+ ?o } UNION { ?o skos:broader+ $this } }""" ] .
+
+shp:MappingShape a sh:NodeShape ;
+    sh:targetSubjectsOf skos:exactMatch, skos:closeMatch, skos:broadMatch, skos:narrowMatch, skos:relatedMatch ;
+    sh:sparql [
+        sh:message "A mapping links two vocabularies; {?o} is in the same scheme as {$this}." ;
+        sh:select """SELECT $this ?o WHERE {
+            $this ?p ?o . FILTER (?p IN (skos:exactMatch, skos:closeMatch, skos:broadMatch, skos:narrowMatch, skos:relatedMatch))
+            $this skos:inScheme ?s . ?o skos:inScheme ?s }""" ] ;
+    sh:sparql [
+        sh:message "SKOS S46: {$this} exactMatch {?o} and also a broad, narrow or related match to it." ;
+        sh:select """SELECT $this ?o WHERE {
+            $this skos:exactMatch ?o . $this ?q ?o .
+            FILTER (?q IN (skos:broadMatch, skos:narrowMatch, skos:relatedMatch)) }""" ] ;
+    sh:sparql [
+        sh:message "Mapping target {?o} is not a concept in any loaded vocabulary." ;
+        sh:select """SELECT $this ?o WHERE {
+            $this ?p ?o . FILTER (?p IN (skos:exactMatch, skos:closeMatch, skos:broadMatch, skos:narrowMatch, skos:relatedMatch))
+            FILTER NOT EXISTS { ?o a skos:Concept } }""" ] .
+
+shp:ConceptClassShape a sh:NodeShape ;
+    sh:targetClass csl:ConceptClass ;
+    sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:uniqueLang true ] ;
+    sh:property [ sh:path skos:notation ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path csl:hasRoot ; sh:class skos:Concept ] ;
+    sh:property [ sh:path csl:excludesRoot ; sh:class skos:Concept ] ;
+    sh:property [ sh:path csl:drugClass ; sh:class csl:DrugClass ] ;
+    sh:property [ sh:path prov:wasRevisionOf ; sh:maxCount 1 ; sh:class csl:ConceptClass ] ;
+    sh:or ( [ sh:path csl:hasRoot ; sh:minCount 1 ] [ sh:path csl:drugClass ; sh:minCount 1 ] ) ;
+    sh:sparql [
+        sh:message "Carve-out {?x} is not under any root of the class, so it can never remove anything." ;
+        sh:select """SELECT $this ?x WHERE {
+            $this csl:excludesRoot ?x .
+            FILTER NOT EXISTS { $this csl:hasRoot ?r . ?x skos:broader* ?r } }""" ] ;
+    sh:sparql [
+        sh:message "Root {?r} is also under carve-out {?x}: exclusion wins, so this root removes itself." ;
+        sh:select """SELECT $this ?r ?x WHERE {
+            $this csl:hasRoot ?r ; csl:excludesRoot ?x . ?r skos:broader* ?x }""" ] ;
+    sh:sparql [
+        sh:message "Revision drops root {?r} of {?old} without saying so (a revision may only add roots here)." ;
+        sh:select """SELECT $this ?old ?r WHERE {
+            $this prov:wasRevisionOf ?old . ?old csl:hasRoot ?r . FILTER NOT EXISTS { $this csl:hasRoot ?r } }""" ] ;
+    sh:sparql [
+        sh:message "addsRoot {?r} is not one of the class's roots." ;
+        sh:select """SELECT $this ?r WHERE { $this csl:addsRoot ?r . FILTER NOT EXISTS { $this csl:hasRoot ?r } }""" ] .
+
+# ============================================================================================ 3. Pages export
+
+shp:PageShape a sh:NodeShape ;
+    sh:targetSubjectsOf csl:sourceIri ;
+    sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "A Page has one title." ] ;
+    sh:property [ sh:path skos:definition ; sh:minCount 1 ;
+                  sh:message "The Page has no Definition section (the OWL definition did not survive)." ] ;
+    sh:property [ sh:path csl:sourceIri ; sh:minCount 1 ; sh:maxCount 1 ; sh:class owl:Class ;
+                  sh:message "The Page's marker must name exactly one class of the OWL file." ] ;
+    sh:sparql [
+        sh:message "Link '{?label}' starts from a Page whose class is not {?d} or a subclass of it." ;
+        sh:select """SELECT $this ?p ?label ?d WHERE {
+            $this ?p ?o . ?p a owl:ObjectProperty ; rdfs:label ?label ; rdfs:domain ?d .
+            $this csl:sourceIri ?c . FILTER NOT EXISTS { ?c rdfs:subClassOf* ?d } }""" ] ;
+    sh:sparql [
+        sh:message "Link '{?label}' points to a Page whose class is not {?r} or a subclass of it." ;
+        sh:select """SELECT $this ?p ?label ?r WHERE {
+            $this ?p ?o . ?p a owl:ObjectProperty ; rdfs:label ?label ; rdfs:range ?r .
+            ?o csl:sourceIri ?oc . FILTER NOT EXISTS { ?oc rdfs:subClassOf* ?r } }""" ] ;
+    sh:sparql [
+        sh:message "Link to {?o}, which is not one of the OWL Pages (dangling link)." ;
+        sh:select """SELECT $this ?o WHERE {
+            { $this skos:related ?o } UNION { $this skos:broader ?o }
+            UNION { $this ?p ?o . ?p a owl:ObjectProperty }
+            FILTER NOT EXISTS { ?o csl:sourceIri ?x } }""" ] ;
+    sh:sparql [
+        sh:message "'Is a' link to {?b} is not a subClassOf in the OWL." ;
+        sh:select """SELECT $this ?b WHERE {
+            $this skos:broader ?b ; csl:sourceIri ?c . ?b csl:sourceIri ?bc .
+            FILTER NOT EXISTS { ?c rdfs:subClassOf ?bc } }""" ] .

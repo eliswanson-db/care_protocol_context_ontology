@@ -129,7 +129,10 @@
       "synonyms": [
        "percent change",
        "% change in body weight",
-       "weight change"
+       "weight change",
+       "Primary endpoint (Week 24 body weight)",
+       "percent change in body weight",
+       "Week 24 weight change"
       ]
      },
      {
@@ -194,7 +197,9 @@
       "enable_format_assistance": true,
       "enable_entity_matching": true,
       "synonyms": [
-       "FAS flag"
+       "FAS flag",
+       "Full analysis set (FAS)",
+       "FAS"
       ]
      },
      {
@@ -202,7 +207,9 @@
       "enable_format_assistance": true,
       "enable_entity_matching": true,
       "synonyms": [
-       "PPS flag"
+       "PPS flag",
+       "Per-protocol set (PPS)",
+       "PPS"
       ]
      },
      {
@@ -223,6 +230,13 @@
       ]
      },
      {
+      "column_name": "deviations",
+      "synonyms": [
+       "Major protocol deviation",
+       "protocol deviation"
+      ]
+     },
+     {
       "column_name": "reconciliation",
       "enable_format_assistance": true,
       "enable_entity_matching": true,
@@ -236,7 +250,17 @@
     "identifier": "eli_test_classic_catalog.clinical_study.gold_study_summary"
    },
    {
-    "identifier": "eli_test_classic_catalog.clinical_study_standards.rule_version"
+    "identifier": "eli_test_classic_catalog.clinical_study_standards.rule_version",
+    "column_configs": [
+     {
+      "column_name": "endpoint_version",
+      "synonyms": [
+       "Endpoint rule version",
+       "derivation rule",
+       "endpoint algorithm"
+      ]
+     }
+    ]
    }
   ],
   "metric_views": [
