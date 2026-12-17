@@ -63,10 +63,10 @@ def main() -> None:
                          f"mondo_closure, e.g. {sorted(mine ^ ref)[:5]}")
     print(f"  check: skos:broaderTransitive closure == mondo_closure ({len(mine)} rows)")
 
-    # pages rows belong to ls_owl_validate.py; keep them when the table already exists
+    # pages and roundtrip rows belong to ls_owl_validate.py; keep them when the table already exists
     keep = []
     if spark.catalog.tableExists(f"{t}.ontology_triple"):
-        keep = [r.asDict() for r in spark.table(f"{t}.ontology_triple").where("graph = 'pages'").collect()]
+        keep = [r.asDict() for r in spark.table(f"{t}.ontology_triple").where("graph IN ('pages', 'roundtrip')").collect()]
     spark.createDataFrame(rows + keep, TRIPLE_SCHEMA).write.mode("overwrite").option(
         "overwriteSchema", "true").saveAsTable(f"{t}.ontology_triple")
     spark.sql(f"COMMENT ON TABLE {t}.ontology_triple IS 'RDF triples of the Clinical Study Core OWL, the SKOS "

@@ -51,10 +51,13 @@ reasoning (FAS counts as an Analysis population) and the same code runs at MONDO
    must sit under a root, a root may not sit under a carve-out, and a revision may not silently drop a root.
 4. **Annotations resolve live.** Every implementing table, key column and row filter selects rows, and every
    join returns rows.
-5. **Pages round trip.** The OWL Pages are exported back to SKOS (`pages_export.ttl` in the
-   volume and `graph = 'pages'` in the triples table). They are compared fact by fact with what the OWL implies,
-   then checked with SHACL, so a link that breaks a domain or range fails. Pages keep links but not their type,
-   so a Page link is `skos:related` and the relation name is read back from the body text.
+5. **Pages check.** The OWL Pages are exported back to SKOS (`pages_export.ttl` in the volume and
+   `graph = 'pages'` in the triples table) and compared with what Pages are meant to hold: titles, synonyms,
+   definitions, hierarchy and typed relations. Then SHACL, so a link that breaks a domain or range fails. This is a
+   check on the publishing path and on hand edits, not on the whole file; that's the next check.
+6. **Full OWL round trip.** The OWL is rebuilt from the platform alone (Pages, table wikis, Genie column settings)
+   and diffed triple by triple against the source file. See "The round trip" below.
+7. **Traversal.** How many typed hops can be followed from Page links alone, against the triples table.
 
 SHACL and the comparison answer different questions. SHACL says the Pages still obey the model. The comparison
 says nothing was lost or added. `tests/test_owl_semantic.py` checks that each SHACL rule actually fires: it breaks
@@ -80,6 +83,46 @@ code. `GENIE_CODE_DOC_TO_SKOS_JOB.md` has Genie Code read Protocol Amendment 1 a
 class as SKOS into `candidates/` in the volume. `ls_owl` scores it against the approved class: roots, carve-outs,
 MONDO ids and labels, and membership over the hierarchy (a plausible wrong root, "sleep apnea syndrome", adds 6
 central sleep apnea conditions). Findings go to `ontology_validation` as `candidate_*` and never fail the job.
+
+## The round trip: import, then export
+
+The question: if the OWL file were lost, how much of it could be rebuilt from what the platform holds? The
+`validate` task reads only what a user sees (the Pages, the table wikis and the Genie column settings), rebuilds an
+OWL graph (`owl_roundtrip.ttl` in the volume, `graph = 'roundtrip'` in the triples table) and diffs it against
+`clinical_study_core.owl` triple by triple. Run of 2026-12-17:
+
+| Comes back from | Triples of 267 | Only from here |
+|---|---|---|
+| All three | 239 (90%) | |
+| Pages | 231 | 136 |
+| Table wikis | 103 | 8 (the join conditions) |
+| Genie column settings | 39 | 0 |
+
+- **Lost (28).** The ontology header (8: title, version, creator, description) and the declarations of the model's
+  own annotation vocabulary (20). Nothing about any concept or relation is lost.
+- **Added (15).** Synonyms in the Genie spaces that the model never had ("FAS flag"). Read back, the platform can't
+  tell model-derived content from hand-written content.
+- **Conventions it depends on.** Class IRIs come from the marker line on each Page and relation IRIs from the relation
+  name (`has protocol version` becomes `hasProtocolVersion`). The relation type itself is text in the body. Change
+  the convention or edit the text by hand and the round trip reports what it lost (`test_roundtrip_reports_a_hand_edit`).
+
+**The biggest cost is deterministic traversal.** Page links have no type. Of the 24 typed hops in the model, 4 can
+be followed from Page links alone; on average a Page offers 3.2 candidate targets for a hop, and up to 5. Asking
+"which population does a major protocol deviation remove a participant from" is one typed hop in the triples table
+and a choice among several links on the Page, made by reading the text. Subsumption over the vocabulary (818 MONDO
+terms, 10,732 closure rows) isn't in Pages at all. Pages give reach (Genie One, people, plain language); the triples
+and closure tables give exact answers. Keep both.
+
+## See it: the Semantic Pipeline tab
+
+The app (life-sciences demo, tab **Semantic Pipeline**) draws the layer as three lanes: import by code, extract by an
+agent, and export (the round trip, with the loss report and traversal). Each step shows its status from the latest `ls_owl` run, and clicking
+it lists links out to the real objects: the source files, the job and run, every Page, the tables, the wikis, the
+Genie spaces, the Genie Code job and run, the candidate file and the score.
+
+The links come from `ontology_pipeline_link`, written by the `validate` task. That task runs as the job owner, so the
+app needs nothing beyond SELECT on `clinical_study_standards`: no job, Pages or Genie permissions, and no ids in its
+config. The tab shows the state as of the last run; rerun `ls_owl` to refresh it.
 
 ## Queries worth showing
 

@@ -156,6 +156,47 @@ def test_page_edits_are_caught():
     assert not ok and any("points to a Page whose class is not" in r["message"] for r in res), res
 
 
+# ------------------------------------------------------------------------------------- full OWL round trip
+def _surfaces(pages):
+    import json
+
+    import ls_owl_wikis as lw
+
+    p = sr.pages_to_owl(pages)
+    lab = sr.label_index(p)
+    w = sr.wikis_to_owl({t: b for t, (_, b) in lw.wikis(CORE, sr).items()}, lab)
+    spaces = [json.loads((ROOT / f"resources/{f}.geniespace.json").read_text())
+              for f in ["ls_study_analytics", "ls_protocol_evidence", "ls_standards_semantics"]]
+    return {"pages": p, "wikis": w, "genie": sr.genie_to_owl(spaces, lab)}
+
+
+def test_full_roundtrip_loses_only_model_metadata():
+    """Every fact about a concept comes back; only the ontology header and the model's own annotation-vocabulary
+    declarations are lost. Joins come back only from the wikis; Genie adds synonyms the model never had."""
+    r = sr.roundtrip_report(CORE, _surfaces(render_pages(CORE)))
+    assert set(r["lost"]) == {"header", "vocab"}, {k: v["triples"][:3] for k, v in r["lost"].items()}
+    assert r["recovered"] == r["total"] - len(r["lost"]["header"]["triples"]) - len(r["lost"]["vocab"]["triples"])
+    assert r["only_from"]["wikis"] == 8  # the 8 join conditions
+    assert not r["extra"]["pages"] and not r["extra"]["wikis"]
+    assert any("FAS flag" in x for x in r["extra"]["genie"])
+
+
+def test_roundtrip_reports_a_hand_edit():
+    """Delete one relation line from a Page: its label, domain, range and comment are reported lost."""
+    pages = render_pages(CORE)
+    pg = next(p for p in pages if p["display_name"] == "Major protocol deviation")
+    pg["body"] = "\n".join(x for x in pg["body"].splitlines() if not x.startswith("- **removes from**"))
+    r = sr.roundtrip_report(CORE, _surfaces(pages))
+    lost = r["lost"]["other"]["triples"]
+    assert sum("removesFrom" in x for x in lost) >= 3 and not any("joinOn" in x for x in lost), lost
+
+
+def test_traversal_from_page_links_is_ambiguous():
+    t = sr.traversal_report(CORE, render_pages(CORE))
+    assert t["edges"] == 24
+    assert t["deterministic_from_links"] < t["edges"] / 2 and t["mean_candidates"] > 2, t
+
+
 # ------------------------------------------------------------------------------------- agent candidate SKOS
 def _candidate(mutate=None):
     from rdflib import Graph

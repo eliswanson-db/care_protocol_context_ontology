@@ -1,4 +1,4 @@
-import { BarChart3, FlaskConical, Network, Route, TrendingDown, User } from "lucide-react";
+import { BarChart3, FlaskConical, Network, Route, TrendingDown, User, Workflow } from "lucide-react";
 import { useEffect, useState, type ReactElement } from "react";
 import { api, type Meta } from "./api";
 import { Header } from "./components/Header";
@@ -10,6 +10,7 @@ import { LS_TRACES, TracerJourney } from "./tabs/TracerJourney";
 import { AmendmentLab } from "./tabs/ls/AmendmentLab";
 import { LsProvider } from "./tabs/ls/LsContext";
 import { ParticipantEvidence } from "./tabs/ls/ParticipantEvidence";
+import { SemanticPipeline } from "./tabs/ls/SemanticPipeline";
 import { StandardsExplorer } from "./tabs/ls/StandardsExplorer";
 import { StudyStrip } from "./tabs/ls/StudyStrip";
 
@@ -34,6 +35,7 @@ const TABS: Record<DemoId, Tab[]> = {
     { key: "ls_participant", label: "Participant Evidence", icon: User, render: () => <ParticipantEvidence /> },
     { key: "ls_amendment", label: "Amendment Lab", icon: FlaskConical, render: () => <AmendmentLab /> },
     { key: "ls_standards", label: "Standards & Ontology Explorer", icon: Network, render: () => <StandardsExplorer /> },
+    { key: "ls_pipeline", label: "Semantic Pipeline", icon: Workflow, render: () => <SemanticPipeline /> },
   ],
 };
 

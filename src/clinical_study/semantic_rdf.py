@@ -406,6 +406,9 @@ def render_pages(core: Graph, catalog: str, links: dict[URIRef, str] | None = No
             extra = [f"rows `WHERE {where}`" if where else "", f"column `{key}`" if key else ""]
             extra = "; ".join(x for x in extra if x)
             body += [f"**Implemented by:** `{catalog}.{tbl}`" + (f" ({extra})" if extra else ""), ""]
+        usdm = core.value(c, CSL.usdmAlignment)
+        if usdm:
+            body += [f"**USDM alignment:** {usdm}", ""]
         parents = sorted(core.objects(c, RDFS.subClassOf), key=lambda x: title[x])
         kids = sorted(core.subjects(RDFS.subClassOf, c), key=lambda x: title[x])
         if parents:
@@ -439,7 +442,7 @@ def render_pages(core: Graph, catalog: str, links: dict[URIRef, str] | None = No
 
 
 # ------------------------------------------------------------------------------------- Pages: parse exported ones
-SECTION_RE = re.compile(r"^\s*(?:#+\s*|\*\*)?(Definition|Example|Scope note|Source|Implemented by|Is a|Kinds|"
+SECTION_RE = re.compile(r"^\s*(?:#+\s*|\*\*)?(Definition|Example|Scope note|Source|Implemented by|USDM alignment|Is a|Kinds|"
                         r"Relationships|Referenced by|Never also)\b(?:\*\*)?\s*:?\s*(?:\*\*)?", re.IGNORECASE)
 LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 REL_RE = re.compile(r"\*\*([^*]+)\*\*\s*(?:→|->)\s*(.+)")
@@ -526,6 +529,239 @@ def diff_pages(expected: Graph, actual: Graph) -> dict[str, list[str]]:
         return out
     e, a = facts(expected), facts(actual)
     return {"missing": sorted(" ".join(x) for x in e - a), "extra": sorted(" ".join(x) for x in a - e)}
+
+
+# ------------------------------------------------------------------------------ full OWL round trip (export)
+# Rebuild the OWL from what the platform holds (Pages, table wikis, Genie column settings), then diff it triple by
+# triple against the source file. Losses are findings, not failures: the point is to measure them.
+LINK_MD_RE = re.compile(r"\[([^\]]+)\]\(([^)]*)\)")
+INLINE_RE = re.compile(r"\*\*(Definition|Example|Scope note|Source|Implemented by|USDM alignment):\*\*\s*(.*)")
+BLOCK_RE = re.compile(r"\*\*(Is a|Kinds|Relationships|Referenced by)\*\*\s*$")
+
+
+def camel(label: str) -> str:
+    """'has protocol version' -> 'hasProtocolVersion': how a relation's IRI is recovered (Pages don't store it)."""
+    w = re.findall(r"[A-Za-z0-9]+", label)
+    return w[0].lower() + "".join(x[:1].upper() + x[1:] for x in w[1:]) if w else ""
+
+
+def _norm(t):
+    return Literal(" ".join(str(t).split()), lang=t.language, datatype=t.datatype) if isinstance(t, Literal) else t
+
+
+def _ref_title(text: str) -> tuple[str, str]:
+    """'[Title](url). rest' or 'Title. rest' -> (title, rest)."""
+    m = LINK_MD_RE.match(text)
+    if m:
+        return m.group(1), text[m.end():]
+    head, _, rest = text.partition(". ")
+    return head.strip(), (". " + rest) if rest else ""
+
+
+def pages_to_owl(pages: list[dict]) -> Graph:
+    """OWL rebuilt from OWL Pages alone (title, synonyms, body). Class IRIs come from each Page's marker line,
+    relation IRIs from the relation name (camel), so both depend on conventions this repo writes."""
+    g = bind(Graph())
+    owned = []
+    for pg in pages:
+        m = MARKER_RE.search(pg.get("body") or "")
+        if m:
+            owned.append((pg, URIRef(m.group(1).strip("<>`*."))))
+    by_title = {(pg.get("display_name") or "").strip().casefold(): c for pg, c in owned}
+    for pg, c in owned:
+        g.add((c, RDF.type, OWL.Class))
+        g.add((c, RDFS.label, Literal((pg.get("display_name") or "").strip(), lang="en")))
+        for syn in pg.get("synonyms") or []:
+            g.add((c, SKOS.altLabel, Literal(str(syn).strip(), lang="en")))
+        section = None
+        for line in (pg.get("body") or "").splitlines():
+            s = line.strip()
+            if s == "---":
+                break
+            m = INLINE_RE.match(s)
+            if m:
+                section, (k, v) = None, m.groups()
+                if k == "Definition":
+                    g.add((c, SKOS.definition, Literal(v, lang="en")))
+                elif k == "Example":
+                    g.add((c, SKOS.example, Literal(v, lang="en")))
+                elif k == "Scope note":
+                    g.add((c, SKOS.scopeNote, Literal(v, lang="en")))
+                elif k == "Source":
+                    g.add((c, DCTERMS.source, Literal(v)))
+                elif k == "USDM alignment":
+                    g.add((c, CSL.usdmAlignment, Literal(v)))
+                elif k == "Implemented by":
+                    t = re.match(r"`([^`]+)`", v)
+                    if t:
+                        g.add((c, CSL.implementedBy, Literal(t.group(1).split(".", 1)[1])))
+                    w_ = re.search(r"rows `WHERE (.+?)`", v)
+                    if w_:
+                        g.add((c, CSL.selectWhere, Literal(w_.group(1))))
+                    k_ = re.search(r"column `([^`]+)`", v)
+                    if k_:
+                        g.add((c, CSL.keyColumn, Literal(k_.group(1))))
+                continue
+            m = BLOCK_RE.match(s)
+            if m:
+                section = m.group(1)
+                continue
+            if s.startswith("**Never also**"):
+                for title in LINK_MD_RE.findall(s) or [(x, "") for x in s[len("**Never also**"):].split(",")]:
+                    t = by_title.get(title[0].strip().casefold())
+                    if t is not None:
+                        g.add((c, OWL.disjointWith, t))
+                continue
+            if not s.startswith("- ") or section is None:
+                continue
+            item = s[2:]
+            if section == "Is a":
+                t = by_title.get(_ref_title(item)[0].casefold())
+                if t is not None:
+                    g.add((c, RDFS.subClassOf, t))
+            elif section == "Relationships":
+                r = re.match(r"\*\*(.+?)\*\*\s*(?:→|->)\s*(.+)", item)
+                if not r:
+                    continue
+                title, rest = _ref_title(r.group(2))
+                t = by_title.get(title.casefold())
+                if t is None:
+                    continue
+                p = CSL[camel(r.group(1))]
+                g.add((p, RDF.type, OWL.ObjectProperty))
+                g.add((p, RDFS.label, Literal(r.group(1), lang="en")))
+                g.add((p, RDFS.domain, c))
+                g.add((p, RDFS.range, t))
+                if rest.startswith(". ") and rest[2:].strip():
+                    g.add((p, RDFS.comment, Literal(rest[2:].strip(), lang="en")))
+    return g
+
+
+def label_index(g: Graph) -> dict[str, URIRef]:
+    return {str(o).casefold(): s for s, o in g.subject_objects(RDFS.label) if (s, RDF.type, OWL.Class) in g}
+
+
+def wikis_to_owl(bodies: dict[str, str], classes: dict[str, URIRef]) -> Graph:
+    """OWL rebuilt from table wikis (schema.table -> markdown). A wiki names concepts by title, so class identity
+    comes from the Pages (classes = label -> IRI); a concept no Page names is reported, not invented."""
+    g = bind(Graph())
+    for table, body in bodies.items():
+        cur = None
+        for line in body.splitlines():
+            s = line.strip()
+            if s.startswith("## "):
+                cur = classes.get(s[3:].strip().casefold())
+                if cur is not None:
+                    g.add((cur, CSL.implementedBy, Literal(table)))
+                continue
+            j = re.match(r"- (.+?) \*\*(.+?)\*\* (.+?): `(.+)`$", s)
+            if j:
+                g.add((CSL[camel(j.group(2))], CSL.joinOn, Literal(j.group(4))))
+                continue
+            if cur is None:
+                continue
+            if s.startswith("- **Rows:**"):
+                w_ = re.search(r"`WHERE (.+)`", s)
+                if w_:
+                    g.add((cur, CSL.selectWhere, Literal(w_.group(1))))
+            elif s.startswith("- **Column:**"):
+                k_ = re.search(r"`([^`]+)`", s)
+                if k_:
+                    g.add((cur, CSL.keyColumn, Literal(k_.group(1))))
+                a_ = re.search(r"\(also called (.+)\)$", s)
+                for alt in (a_.group(1).split(", ") if a_ else []):
+                    g.add((cur, SKOS.altLabel, Literal(alt, lang="en")))
+            elif s.startswith("- **Is a:**"):
+                for name in s[len("- **Is a:**"):].split(","):
+                    t = classes.get(name.strip().casefold())
+                    if t is not None:
+                        g.add((cur, RDFS.subClassOf, t))
+            elif s.startswith("- **Example:**"):
+                g.add((cur, SKOS.example, Literal(s[len("- **Example:**"):].strip(), lang="en")))
+            elif s and not s.startswith(("-", "*", "#")) and not (cur, SKOS.definition, None) in g:
+                g.add((cur, SKOS.definition, Literal(s, lang="en")))
+    return g
+
+
+def genie_to_owl(spaces: list[dict], classes: dict[str, URIRef]) -> Graph:
+    """OWL rebuilt from Genie column settings: a column whose synonyms include a class title is that class's key
+    column. Every other synonym on it comes back as an altLabel, including hand-authored ones the model never had,
+    which is the point: the platform can't tell model-derived synonyms from the rest."""
+    g = bind(Graph())
+    for sp in spaces:
+        for t in sp.get("data_sources", {}).get("tables", []):
+            table = t["identifier"].split(".", 1)[1]
+            for cc in t.get("column_configs", []):
+                syn = [str(x) for x in cc.get("synonyms", [])]
+                hit = [classes[x.casefold()] for x in syn if x.casefold() in classes]
+                for c in hit:
+                    g.add((c, CSL.implementedBy, Literal(table)))
+                    g.add((c, CSL.keyColumn, Literal(cc["column_name"])))
+                    for x in syn:
+                        if classes.get(x.casefold()) != c:
+                            g.add((c, SKOS.altLabel, Literal(x, lang="en")))
+    return g
+
+
+LOSS_REASON = {
+    "header": "Model-level metadata (title, version, creator): no Page or wiki holds it",
+    "vocab": "Declarations of the model's own annotation vocabulary: rebuildable, not stored on the platform",
+    "usdmAlignment": "CDISC USDM alignment: written to the Page body, not read back",
+    "joinOn": "Only in the table wikis",
+    "other": "Written but not read back, or not written",
+}
+
+
+def roundtrip_report(core: Graph, surfaces: dict[str, Graph]) -> dict:
+    """Per original triple: which surfaces gave it back. Plus what each surface added that the model never had."""
+    onto = next(core.subjects(RDF.type, OWL.Ontology), None)
+    ann = set(core.subjects(RDF.type, OWL.AnnotationProperty))
+    norm = {k: {(s, p, _norm(o)) for s, p, o in g} for k, g in surfaces.items()}
+    rows, lost = [], {}
+    for s, p, o in sorted(core):
+        t = (s, p, _norm(o))
+        got = sorted(k for k, ts in norm.items() if t in ts)
+        rows.append((t, got))
+        if not got:
+            key = ("header" if s == onto else "vocab" if s in ann else
+                   "usdmAlignment" if p == CSL.usdmAlignment else "other")
+            lost.setdefault(key, []).append(f"{notation(str(s))} {notation(str(p))} {str(o)[:60]}")
+    orig = {t for t, _ in rows}
+    extra = {k: sorted(f"{notation(str(s))} {notation(str(p))} {str(o)[:60]}" for s, p, o in ts - orig)
+             for k, ts in norm.items()}
+    n = len(rows)
+    return {
+        "total": n,
+        "recovered": sum(1 for _, got in rows if got),
+        "by_surface": {k: sum(1 for _, got in rows if k in got) for k in surfaces},
+        "only_from": {k: sum(1 for _, got in rows if got == [k]) for k in surfaces},
+        "lost": {k: {"reason": LOSS_REASON[k], "triples": v} for k, v in lost.items()},
+        "extra": extra,
+    }
+
+
+def traversal_report(core: Graph, pages: list[dict]) -> dict:
+    """Can a typed hop be followed from Page structure alone? Page links have no type, so from a Page, the target of
+    'removes from' is any Page it links to. Deterministic only when the Page links to exactly one other Page."""
+    title = {c: str(core.value(c, RDFS.label)) for c in core.subjects(RDF.type, OWL.Class) if isinstance(c, URIRef)}
+    marker = {}
+    for pg in pages:
+        m = MARKER_RE.search(pg.get("body") or "")
+        if m:
+            marker[URIRef(m.group(1).strip("<>`*."))] = pg
+    edges = [(d, core.value(p, RDFS.label), r) for p in core.subjects(RDF.type, OWL.ObjectProperty)
+             for d, r in [(core.value(p, RDFS.domain), core.value(p, RDFS.range))]]
+    edges += [(c, Literal("is a"), par) for c, par in core.subject_objects(RDFS.subClassOf)]
+    hops, det = [], 0
+    for d, lab, r in sorted(edges, key=lambda e: (title.get(e[0], ""), str(e[1]))):
+        body = (marker.get(d) or {}).get("body") or ""
+        cands = sorted({t for t, _ in LINK_MD_RE.findall(body)} - {title.get(d)})
+        det += len(cands) == 1
+        hops.append({"from": title.get(d), "relation": str(lab), "to": title.get(r), "candidates": len(cands)})
+    worst = max(hops, key=lambda h: h["candidates"]) if hops else None
+    return {"edges": len(hops), "deterministic_from_links": det,
+            "mean_candidates": round(sum(h["candidates"] for h in hops) / max(len(hops), 1), 1),
+            "worst": worst, "hops": hops}
 
 
 # --------------------------------------------------------------------------- candidate SKOS (agent extraction)

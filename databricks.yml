@@ -401,11 +401,15 @@ targets:
                 parameters: ["--catalog", "${var.catalog}", "--src_dir", "${workspace.file_path}/src", "--publish"]
               environment_key: rdf
             - task_key: validate
-              depends_on: [{task_key: triples}, {task_key: stage_owl}, {task_key: owl_to_pages}]
+              depends_on: [{task_key: triples}, {task_key: stage_owl}, {task_key: owl_to_pages}, {task_key: wikis}]
               spark_python_task:
                 python_file: scripts/ls_owl_validate.py
                 parameters: ["--catalog", "${var.catalog}", "--src_dir", "${workspace.file_path}/src",
-                             "--export_dir", "/Volumes/${var.catalog}/clinical_study/ontology_pages/owl"]
+                             "--export_dir", "/Volumes/${var.catalog}/clinical_study/ontology_pages/owl",
+                             "--job_id", "{{job.id}}", "--job_run_id", "{{job.run_id}}",
+                             "--genie_space", "Study analytics=${resources.genie_spaces.ls_study_analytics_agent.id}",
+                             "--genie_space", "Protocol evidence=${resources.genie_spaces.ls_protocol_evidence_agent.id}",
+                             "--genie_space", "Standards semantics=${resources.genie_spaces.ls_standards_semantics_agent.id}"]
               environment_key: rdf
             - task_key: wikis
               depends_on: [{task_key: triples}]

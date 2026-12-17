@@ -20,6 +20,7 @@ from server.routes import (
     genie,
     health,
     ls,
+    ls_pipeline,
     ls_trace,
     ontobricks,
     ontology,
@@ -41,7 +42,7 @@ HEDIS = [Depends(require_demo("healthcare_hedis"))]
 for r in (tracer, stage_detail, genie, rag, retrieval, ontobricks, benchmark, arena, drift, ontology):
     app.include_router(r.router, prefix="/api", dependencies=HEDIS)
 LS = [Depends(require_demo("life_sciences_clinical"))]
-for r in (ls, ls_trace):
+for r in (ls, ls_trace, ls_pipeline):
     app.include_router(r.router, prefix="/api", dependencies=LS)
 
 _frontend = os.path.join(os.path.dirname(__file__), "frontend", "dist")

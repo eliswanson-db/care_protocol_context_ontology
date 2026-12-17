@@ -70,7 +70,16 @@ export interface GenieOneRun {
   tool_order?: string[];
 }
 
+export interface PipelineLink { step: string; kind: string; label: string; url: string; state: string; detail: string }
+export interface PipelineCheck { check: string; status: string; focus: string; detail: string }
+export interface Pipeline {
+  demo_id: string; run_id: string | null; checked_at?: string; error?: string; links_error?: string | null;
+  checks: PipelineCheck[]; links: PipelineLink[]; triples: { graph: string; n: string }[];
+  closure: { relation: string; n: string }[];
+}
+
 export const ls = {
+  pipeline: (refresh = false) => get<Pipeline>(`/api/ls/pipeline${refresh ? "?refresh=true" : ""}`),
   overview: () => get<Overview>("/api/ls/overview"),
   tracers: () => get<Stamped & { tracers: Row[] }>("/api/ls/tracers"),
   search: (q: string) => get<Stamped & { participants: Row[] }>(`/api/ls/participants?q=${encodeURIComponent(q)}`),
